@@ -1,6 +1,6 @@
 // sentence: 空欄は {}。reading は空欄の漢字だけの読み（送りがなは文に残す）。
 export const gradeOneKanji = "一二三四五六七八九十百千円人子男女目耳口手足力日月火水木金土天気雨空夕山川石草花竹林森虫貝犬学校先生年文字本名正田村町車王早糸出入上下左右大中小青赤白見立休音玉";
-export const kanjiLevel = { id: "kanji-grade-one", title: "1年生の かん字", short: "1年生の かん字" };
+export const kanjiLevel = { id: "kanji-grade-one-20", title: "1年生の かん字", short: "1年生の かん字" };
 
 const rows = [
   ["{}つ ください。", "ひと", "一", "二三"],
