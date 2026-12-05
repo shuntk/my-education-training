@@ -222,7 +222,24 @@ function init() {
   }
 }
 
+function configureAnswerInput() {
+  const touchInput = window.matchMedia("(pointer: coarse)");
+  const updateInput = () => {
+    // readonly は iOS のキーボードを確実に抑止し、画面内キーからの代入は許可する。
+    els.answerInput.readOnly = touchInput.matches;
+    els.answerInput.inputMode = touchInput.matches ? "none" : "numeric";
+    if (touchInput.matches) els.answerInput.blur();
+  };
+  updateInput();
+  touchInput.addEventListener("change", updateInput);
+}
+
+function focusAnswerInput() {
+  if (!els.answerInput.readOnly) els.answerInput.focus();
+}
+
 function wireEvents() {
+  configureAnswerInput();
   els.homeButton.addEventListener("click", () => showScreen("home"));
   els.openMathButton.addEventListener("click", () => {
     state.mode = els.tabs.find((tab) => tab.classList.contains("active")).dataset.mode;
@@ -590,7 +607,7 @@ function renderQuestion() {
   state.activeQuestionStartedAt = performance.now();
   state.acceptingAnswer = true;
   els.submitAnswerButton.disabled = false;
-  setTimeout(() => state.mode === "kanji" ? els.kanjiChoices.querySelector("button").focus() : els.answerInput.focus(), 30);
+  setTimeout(() => state.mode === "kanji" ? els.kanjiChoices.querySelector("button").focus() : focusAnswerInput(), 30);
 }
 
 function submitKanjiAnswer(userAnswer) {
@@ -1925,7 +1942,7 @@ function renderKeypad() {
       } else {
         els.answerInput.value += key;
       }
-      els.answerInput.focus();
+      focusAnswerInput();
     });
     els.keypad.append(button);
   });
