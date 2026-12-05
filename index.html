@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=20" />
+    <link rel="stylesheet" href="./styles.css?v=22" />
   </head>
   <body>
     <div class="app-shell">
@@ -62,7 +62,12 @@
             <button class="mode-choice-card math-choice" id="openMathButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">＋</span>
               <strong>1・2年生のさんすう</strong>
-              <span>たし算・ひき算を10問。正確さとテンポを育てます。</span>
+              <span>たし算・ひき算・かけ算を10問。正確さとテンポを育てます。</span>
+            </button>
+            <button class="mode-choice-card kanji-home-choice" id="openKanjiButton" type="button">
+              <span class="mode-choice-icon" aria-hidden="true">字</span>
+              <strong>1年生の かん字</strong>
+              <span>よみに あう かん字を 3つから えらぼう。みじかい 文で 10もん。</span>
             </button>
             <button class="mode-choice-card vision-choice" id="openVisionButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">25</span>
@@ -108,6 +113,7 @@
             <button class="tab active" data-mode="mix" type="button">ミックス</button>
             <button class="tab" data-mode="add" type="button">たし算</button>
             <button class="tab" data-mode="sub" type="button">ひき算</button>
+            <button class="tab" data-mode="mul" type="button">かけ算</button>
           </div>
 
           <div class="level-grid" id="levelGrid"></div>
@@ -246,7 +252,9 @@
           </div>
 
           <div class="problem-board">
+            <p id="kanjiInstructions" hidden>□の 上の よみを みて、かん字を えらんでね。</p>
             <div class="problem" id="problemText">8 + 4</div>
+            <div class="kanji-choices" id="kanjiChoices" aria-label="かん字を えらんでね" hidden></div>
             <div class="answer-row">
               <input
                 id="answerInput"
@@ -302,6 +310,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20" type="module"></script>
+    <script src="./app.js?v=22" type="module"></script>
   </body>
 </html>
