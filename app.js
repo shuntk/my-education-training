@@ -1,3 +1,5 @@
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=22";
+
 const QUESTIONS_PER_RUN = 10;
 const REACTION_ROUNDS = 10;
 const REACTION_CELL_COUNT = 64;
@@ -13,6 +15,14 @@ const flashLevels = [
 ];
 const STORAGE_KEY = "math10-progress-v1";
 const levels = [
+  {
+    id: "one-multiply",
+    title: "1けた × 1けた",
+    short: "九九",
+    description: "1から9のかけ算。九九をランダムに10問れんしゅう。",
+    digits: 1,
+    modes: ["mul"],
+  },
   {
     id: "one-no-carry",
     title: "1けた",
@@ -66,7 +76,7 @@ const levels = [
 const state = {
   data: loadData(),
   mode: "mix",
-  currentLevel: levels[0],
+  currentLevel: levels.find((level) => level.id === "one-no-carry"),
   currentQuestions: [],
   currentIndex: 0,
   answers: [],
@@ -128,6 +138,8 @@ const els = {
   addPlayerButton: document.querySelector("#addPlayerButton"),
   openRankingButton: document.querySelector("#openRankingButton"),
   openMathButton: document.querySelector("#openMathButton"),
+  openKanjiButton: document.querySelector("#openKanjiButton"),
+  kanjiChoices: document.querySelector("#kanjiChoices"),
   openVisionButton: document.querySelector("#openVisionButton"),
   openReactionButton: document.querySelector("#openReactionButton"),
   openSequenceButton: document.querySelector("#openSequenceButton"),
@@ -212,7 +224,15 @@ function init() {
 
 function wireEvents() {
   els.homeButton.addEventListener("click", () => showScreen("home"));
-  els.openMathButton.addEventListener("click", () => showScreen("mathHome"));
+  els.openMathButton.addEventListener("click", () => {
+    state.mode = els.tabs.find((tab) => tab.classList.contains("active")).dataset.mode;
+    renderLevels();
+    showScreen("mathHome");
+  });
+  els.openKanjiButton.addEventListener("click", () => {
+    state.mode = "kanji";
+    startQuiz(kanjiLevel.id);
+  });
   els.openVisionButton.addEventListener("click", () => {
     resetVisionBoard();
     showScreen("vision");
@@ -348,9 +368,13 @@ function addPlayerByName(rawName) {
   }
 }
 
+function levelModes(level) {
+  return level.modes || ["mix", "add", "sub"];
+}
+
 function renderLevels() {
   els.levelGrid.innerHTML = "";
-  levels.forEach((level) => {
+  levels.filter((level) => levelModes(level).includes(state.mode)).forEach((level) => {
     const best = bestRecord(level.id, state.mode, state.data.currentPlayerId);
     const card = document.createElement("button");
     card.className = "level-card";
@@ -373,13 +397,17 @@ function renderLevels() {
 function renderRankingOptions() {
   els.rankingLevelSelect.innerHTML = "";
   levels.forEach((level) => {
-    ["mix", "add", "sub"].forEach((mode) => {
+    levelModes(level).forEach((mode) => {
       const option = document.createElement("option");
       option.value = `${level.id}:${mode}`;
       option.textContent = `${level.short}・${modeLabel(mode)}`;
       els.rankingLevelSelect.append(option);
     });
   });
+  const kanjiOption = document.createElement("option");
+  kanjiOption.value = `${kanjiLevel.id}:kanji`;
+  kanjiOption.textContent = "1年生の かん字・かん字えらび";
+  els.rankingLevelSelect.append(kanjiOption);
   const visionOption = document.createElement("option");
   visionOption.value = "vision-grid:vision";
   visionOption.textContent = "数字タップ・1から25";
@@ -404,9 +432,9 @@ function renderRankingOptions() {
 }
 
 function startQuiz(levelId) {
-  const level = levels.find((item) => item.id === levelId);
+  const level = levelId === kanjiLevel.id ? kanjiLevel : levels.find((item) => item.id === levelId);
   state.currentLevel = level;
-  state.currentQuestions = makeQuestionSet(level, state.mode);
+  state.currentQuestions = state.mode === "kanji" ? makeKanjiQuestionSet() : makeQuestionSet(level, state.mode);
   state.currentIndex = 0;
   state.answers = [];
   state.elapsedMs = 0;
@@ -418,6 +446,18 @@ function startQuiz(levelId) {
   showScreen("quiz");
   renderQuestion();
   updateTimer();
+}
+
+function makeKanjiQuestionSet() {
+  // 同じ漢字は1回のチャレンジに1問。別の回では違う読みも出題する。
+  const seen = new Set();
+  return shuffle(kanjiQuestions).filter((question) => {
+    if (seen.has(question.answer)) return false;
+    seen.add(question.answer);
+    return true;
+  }).slice(0, QUESTIONS_PER_RUN).map((question) => ({
+    ...question, choices: shuffle([question.answer, ...question.distractors]),
+  }));
 }
 
 function makeQuestionSet(level, mode) {
@@ -438,6 +478,11 @@ function makeQuestionSet(level, mode) {
 }
 
 function makeQuestion(level, mode) {
+  if (mode === "mul") {
+    const a = rand(1, 9);
+    const b = rand(1, 9);
+    return { a, b, operation: "×", answer: a * b };
+  }
   const operation = mode === "mix" ? (Math.random() < 0.5 ? "add" : "sub") : mode;
   return operation === "add" ? makeAddition(level) : makeSubtraction(level);
 }
@@ -515,7 +560,27 @@ function rand(min, max) {
 
 function renderQuestion() {
   const question = state.currentQuestions[state.currentIndex];
-  els.problemText.textContent = `${question.a} ${question.operation} ${question.b}`;
+  const isKanji = state.mode === "kanji";
+  els.problemText.classList.toggle("kanji-problem", isKanji);
+  document.querySelector("#kanjiInstructions").hidden = !isKanji;
+  els.answerInput.closest(".answer-row").hidden = isKanji;
+  els.keypad.hidden = isKanji;
+  els.kanjiChoices.hidden = !isKanji;
+  els.kanjiChoices.innerHTML = "";
+  if (isKanji) {
+    const [before, after] = question.sentence.split("{}");
+    els.problemText.innerHTML = `${before}<ruby class="kanji-blank">□<rt>${question.reading}</rt></ruby>${after}`;
+    question.choices.forEach((choice) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "kanji-choice";
+      button.textContent = choice;
+      button.addEventListener("click", () => submitKanjiAnswer(choice));
+      els.kanjiChoices.append(button);
+    });
+  } else {
+    els.problemText.textContent = `${question.a} ${question.operation} ${question.b}`;
+  }
   els.questionCounter.textContent = `${state.currentIndex + 1} / ${QUESTIONS_PER_RUN}`;
   els.progressFill.style.width = `${(state.currentIndex / QUESTIONS_PER_RUN) * 100}%`;
   els.feedbackText.textContent = "";
@@ -525,10 +590,34 @@ function renderQuestion() {
   state.activeQuestionStartedAt = performance.now();
   state.acceptingAnswer = true;
   els.submitAnswerButton.disabled = false;
-  setTimeout(() => els.answerInput.focus(), 30);
+  setTimeout(() => state.mode === "kanji" ? els.kanjiChoices.querySelector("button").focus() : els.answerInput.focus(), 30);
+}
+
+function submitKanjiAnswer(userAnswer) {
+  if (!state.acceptingAnswer || state.mode !== "kanji") return;
+  state.acceptingAnswer = false;
+  state.elapsedMs += performance.now() - state.activeQuestionStartedAt;
+  const question = state.currentQuestions[state.currentIndex];
+  const correct = userAnswer === question.answer;
+  state.answers.push({ ...question, userAnswer, correct });
+  [...els.kanjiChoices.children].forEach((button) => { button.disabled = true; });
+  state.currentIndex += 1;
+  els.progressFill.style.width = `${state.currentIndex / QUESTIONS_PER_RUN * 100}%`;
+  if (correct) {
+    playCorrectSound();
+    els.feedbackText.textContent = "せいかい！";
+  } else {
+    playWrongSound();
+    els.feedbackText.textContent = `せいかいは「${question.answer}」`;
+  }
+  els.visualHint.classList.add("active");
+  els.visualHint.innerHTML = `<p>${question.sentence.replace("{}", `<ruby>${question.answer}<rt>${question.reading}</rt></ruby>`)}</p>
+    <button class="primary-button hint-next-button" id="nextAfterHintButton" type="button">${state.currentIndex === QUESTIONS_PER_RUN ? "けっかを みる" : "つぎへ"}</button>`;
+  document.querySelector("#nextAfterHintButton").addEventListener("click", goNextAfterHint);
 }
 
 function submitAnswer() {
+  if (state.mode === "kanji") return;
   if (!state.acceptingAnswer) return;
   const raw = els.answerInput.value.trim();
   if (raw === "") {
@@ -584,6 +673,15 @@ function renderVisualHint(question) {
 }
 
 function buildVisualDemo(question) {
+  if (question.operation === "×") {
+    const groups = Array.from({ length: question.b }, () =>
+      `<div class="multiplication-group"><span aria-hidden="true">${"●".repeat(question.a)}</span><span>${question.a}こ</span></div>`,
+    ).join("");
+    return `<div class="multiplication-demo">
+      <div class="multiplication-groups" aria-label="${question.a}こずつ、${question.b}つのまとまり">${groups}</div>
+      <p>${Array(question.b).fill(question.a).join(" ＋ ")} = ${question.answer}</p>
+    </div>`;
+  }
   if (question.operation === "+" && shouldShowCarryDemo(question)) {
     return renderAdditionCarryDemo(question);
   }
@@ -1025,6 +1123,9 @@ function renderMovingCarryGroup() {
 }
 
 function buildHint(question) {
+  if (question.operation === "×") {
+    return { message: `${question.a}こずつの まとまりが ${question.b}つ。${question.a}を ${question.b}回たしてみよう。` };
+  }
   if (question.operation === "+") {
     const carryPlaces = carryPlaceLabels(question.a, question.b);
     if (carryPlaces.length > 0) {
@@ -1701,20 +1802,26 @@ function renderFlashResult(score, isNewRecord, previous) {
 function renderResult(score, seconds, isNewRecord) {
   els.resultPlayer.textContent = `${currentPlayer().name} / ${state.currentLevel.title} / ${modeLabel(state.mode)}`;
   els.resultTitle.textContent = isNewRecord ? "New Record!" : "できた！";
-  els.resultSummary.textContent = `${score} / 10 せいかい・${formatTime(seconds)}。${resultMessage(score, isNewRecord)}`;
+  const isKanji = state.mode === "kanji";
+  const time = isKanji ? `${seconds}びょう` : formatTime(seconds);
+  const message = isKanji ? (isNewRecord ? "じぶんの ベスト！ よく がんばったね。" : "10もん よく がんばったね。") : resultMessage(score, isNewRecord);
+  els.resultTitle.textContent = isKanji && isNewRecord ? "じぶんの ベスト！" : els.resultTitle.textContent;
+  els.resultSummary.textContent = `${score} / 10 せいかい・${time}。${message}`;
 
   const misses = state.answers.filter((answer) => !answer.correct);
   if (misses.length === 0) {
-    els.reviewPanel.innerHTML = "<h3>見直し</h3><p>ぜんぶ正解。今日はここで終わっても花丸です。</p>";
+    els.reviewPanel.innerHTML = isKanji ? "<h3>みなおし</h3><p>ぜんぶ せいかい！ はなまるだね。</p>" : "<h3>見直し</h3><p>ぜんぶ正解。今日はここで終わっても花丸です。</p>";
     return;
   }
   const items = misses
     .map(
       (item) =>
-        `<li>${item.a} ${item.operation} ${item.b} = ${item.answer}（答えた数: ${item.userAnswer}）</li>`,
+        state.mode === "kanji"
+          ? `<li>${item.sentence.replace("{}", `<ruby>${item.answer}<rt>${item.reading}</rt></ruby>`)}（えらんだ かん字：${item.userAnswer}）</li>`
+          : `<li>${item.a} ${item.operation} ${item.b} = ${item.answer}（答えた数: ${item.userAnswer}）</li>`,
     )
     .join("");
-  els.reviewPanel.innerHTML = `<h3>見直し</h3><ul>${items}</ul>`;
+  els.reviewPanel.innerHTML = `<h3>${isKanji ? "みなおし" : "見直し"}</h3><ul>${items}</ul>`;
 }
 
 function resultMessage(score, isNewRecord) {
@@ -1855,6 +1962,7 @@ function showScreen(name) {
     screen.classList.toggle("active", key === name);
   });
   document.body.classList.toggle("quiz-active", name === "quiz");
+  document.body.classList.toggle("kanji-active", name === "quiz" && state.mode === "kanji");
   const labels = {
     home: ["まなびトレーニング", "きょうのチャレンジ"],
     mathHome: ["1・2年生のさんすう", "さんすう10もんチャレンジ"],
@@ -1866,6 +1974,9 @@ function showScreen(name) {
     result: ["1・2年生のさんすう", "できた！"],
     ranking: ["きろく", "ランキング"],
   };
+  if (["quiz", "result"].includes(name) && state.mode === "kanji") {
+    labels[name] = ["1年生の かん字", name === "quiz" ? "かん字10もんチャレンジ" : "できた！"];
+  }
   els.topEyebrow.textContent = labels[name][0];
   els.topTitle.textContent = labels[name][1];
   if (name === "ranking") renderRanking();
@@ -1942,7 +2053,7 @@ function playNote(context, note) {
 }
 
 function modeLabel(mode) {
-  return { mix: "ミックス", add: "たし算", sub: "ひき算" }[mode];
+  return { mix: "ミックス", add: "たし算", sub: "ひき算", mul: "かけ算", kanji: "かん字えらび" }[mode];
 }
 
 function formatTime(seconds) {

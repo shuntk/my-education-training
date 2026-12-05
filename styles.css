@@ -377,7 +377,7 @@ select {
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 18px 0;
   padding: 6px;
@@ -1992,3 +1992,57 @@ dialog::backdrop {
     grid-column: 2;
   }
 }
+
+.multiplication-groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.multiplication-group {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.multiplication-demo p {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+[hidden] { display: none !important; }
+
+.kanji-home-choice { background: #f1e8ff; }
+.kanji-problem {
+  font-size: clamp(24px, 5vw, 42px) !important;
+  line-height: 2.6;
+  letter-spacing: 0.04em;
+  white-space: normal;
+}
+.kanji-blank { padding: 0 0.2em; color: #6143a2; }
+.kanji-problem rt, .visual-hint rt, .review-panel rt { font-size: 0.55em; }
+.kanji-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: min(440px, 100%);
+  margin: 16px auto;
+}
+.kanji-choice {
+  min-height: 80px;
+  font-size: 36px;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+.kanji-choice:focus-visible { outline: 3px solid #6143a2; outline-offset: 3px; }
+.kanji-choice:disabled { opacity: 0.6; }
+
+.kanji-problem { display: block; }
+.kanji-active #quizScreen .problem-board { grid-column: 1 / -1; }
+.kanji-active #quizScreen { grid-template-columns: minmax(0, 1fr); }
