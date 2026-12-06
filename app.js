@@ -17,9 +17,18 @@ const flashLevels = [
 const STORAGE_KEY = "math10-progress-v1";
 const levels = [
   {
+    id: "multiply-2-3-5",
+    title: "2・3・5のだん",
+    short: "九九（2・3・5のだん）",
+    description: "2・3・5のだんから、ランダムに10問れんしゅう。",
+    digits: 1,
+    modes: ["mul"],
+    tables: [2, 3, 5],
+  },
+  {
     id: "one-multiply",
-    title: "1けた × 1けた",
-    short: "九九",
+    title: "すべてのだん",
+    short: "九九（すべてのだん）",
     description: "1から9のかけ算。九九をランダムに10問れんしゅう。",
     digits: 1,
     modes: ["mul"],
@@ -536,7 +545,7 @@ function makeQuestionSet(level, mode) {
 
 function makeQuestion(level, mode) {
   if (mode === "mul") {
-    const a = rand(1, 9);
+    const a = level.tables ? level.tables[rand(0, level.tables.length - 1)] : rand(1, 9);
     const b = rand(1, 9);
     return { a, b, operation: "×", answer: a * b };
   }
