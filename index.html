@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=24" />
+    <link rel="stylesheet" href="./styles.css?v=26" />
   </head>
   <body>
     <div class="app-shell">
@@ -235,6 +235,20 @@
           </section>
         </section>
 
+        <section class="screen" id="lessonScreen" aria-labelledby="lessonTitle">
+          <div class="section-heading"><h2 id="lessonTitle">だんを みてみよう</h2></div>
+          <div class="lesson-board">
+            <p id="lessonMessage" aria-live="polite"></p>
+            <div id="lessonDemo"></div>
+            <p class="lesson-equation" id="lessonEquation" aria-live="polite"></p>
+            <div class="lesson-actions">
+              <button class="secondary-button" id="lessonBackButton" type="button">1つ へらす</button>
+              <button class="primary-button" id="lessonNextButton" type="button">もう1つ ふやす</button>
+            </div>
+          </div>
+          <button class="primary-button wide-button" id="lessonPracticeButton" type="button">×1〜×10を れんしゅうする</button>
+        </section>
+
         <section class="screen" id="quizScreen" aria-labelledby="quizTitle">
           <div class="quiz-status">
             <div>
@@ -254,6 +268,7 @@
           <div class="problem-board">
             <p id="kanjiInstructions" hidden>□の 上の よみを みて、かん字を えらんでね。</p>
             <div class="problem" id="problemText">8 + 4</div>
+            <div class="learning-hint" id="learningHint" hidden></div>
             <div class="kanji-choices" id="kanjiChoices" aria-label="かん字を えらんでね" hidden></div>
             <div class="answer-row">
               <input
@@ -279,6 +294,7 @@
             <p id="resultSummary"></p>
           </div>
           <div class="result-actions">
+            <button id="reviewMistakesButton" class="primary-button" type="button" hidden>まちがえた もんだいを もういちど</button>
             <button id="retryButton" class="primary-button" type="button">もういちど</button>
             <button id="rankingButton" class="secondary-button" type="button">ランキング</button>
           </div>
@@ -310,6 +326,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=25" type="module"></script>
+    <script src="./app.js?v=26" type="module"></script>
   </body>
 </html>

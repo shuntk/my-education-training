@@ -1,9 +1,9 @@
-const CACHE_NAME = "learning-training-v25";
+const CACHE_NAME = "learning-training-v26";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=24",
-  "./app.js?v=25",
+  "./styles.css?v=26",
+  "./app.js?v=26",
   "./kanji-data.js?v=24",
   "./manifest.webmanifest",
   "./icon.svg",
