@@ -6,15 +6,20 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=26" />
+    <link rel="stylesheet" href="./styles.css?v=27" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <button class="icon-button" id="homeButton" type="button" aria-label="ホーム">
-          <span aria-hidden="true">⌂</span>
-        </button>
-        <div>
+        <nav class="topbar-navigation" aria-label="がめんの いどう">
+          <button class="icon-button" id="backButton" type="button" aria-label="ひとつ まえに もどる" title="もどる" hidden>
+            <span aria-hidden="true">←</span>
+          </button>
+          <button class="icon-button" id="homeButton" type="button" aria-label="ホーム">
+            <span aria-hidden="true">⌂</span>
+          </button>
+        </nav>
+        <div class="topbar-title">
           <p class="eyebrow" id="topEyebrow">まなびトレーニング</p>
           <h1 id="topTitle">きょうのチャレンジ</h1>
         </div>
@@ -326,6 +331,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=26" type="module"></script>
+    <script src="./app.js?v=27" type="module"></script>
   </body>
 </html>

@@ -706,6 +706,8 @@ select {
 
 .problem-board {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 14px;
   justify-items: center;
   padding: clamp(18px, 4vw, 42px);
@@ -726,9 +728,11 @@ select {
 
 .answer-row {
   width: min(560px, 100%);
+  min-width: 0;
 }
 
 #answerInput {
+  width: 100%;
   flex: 1;
   min-width: 0;
   height: 64px;
@@ -2062,3 +2066,14 @@ dialog::backdrop {
 .multiplication-group.new-group { background: #fff0ba; border-color: #b77b00; }
 .lesson-board .multiplication-group { font-size: 18px; padding: 12px; }
 .lesson-actions button:disabled { opacity: 0.5; cursor: default; }
+
+.topbar-navigation { display: flex; flex: 0 0 auto; gap: 6px; }
+.topbar-title { flex: 1; min-width: 0; }
+.lesson-equation ruby, .learning-problem ruby { ruby-align: center; }
+.lesson-equation rt { font-size: max(14px, 0.4em); font-weight: 700; color: var(--primary-dark); }
+.learning-problem rt { font-size: max(14px, 0.24em); font-weight: 700; color: var(--primary-dark); }
+.learning-problem { padding-top: 0.35em; }
+@media (max-width: 420px) {
+  .topbar { gap: 8px; }
+  .topbar-navigation .icon-button { width: 44px; height: 44px; flex-basis: 44px; }
+}
