@@ -14,6 +14,27 @@ const flashLevels = [
   { id: "normal", label: "中級", revealMs: 850 },
   { id: "hard", label: "上級", revealMs: 600 },
 ];
+// 九九の唱え方。×10は通常の式の読み方を使う。
+const multiplicationChants = {
+  2: [
+    ["にいちが", "に"], ["ににんが", "し"], ["にさんが", "ろく"],
+    ["にしが", "はち"], ["にご", "じゅう"], ["にろく", "じゅうに"],
+    ["にしち", "じゅうし"], ["にはち", "じゅうろく"], ["にく", "じゅうはち"],
+    ["に かける じゅうは", "にじゅう"],
+  ],
+  3: [
+    ["さんいちが", "さん"], ["さんにが", "ろく"], ["さざんが", "く"],
+    ["さんし", "じゅうに"], ["さんご", "じゅうご"], ["さぶろく", "じゅうはち"],
+    ["さんしち", "にじゅういち"], ["さんぱ", "にじゅうし"], ["さんく", "にじゅうしち"],
+    ["さん かける じゅうは", "さんじゅう"],
+  ],
+  5: [
+    ["ごいちが", "ご"], ["ごに", "じゅう"], ["ごさん", "じゅうご"],
+    ["ごし", "にじゅう"], ["ごご", "にじゅうご"], ["ごろく", "さんじゅう"],
+    ["ごしち", "さんじゅうご"], ["ごは", "しじゅう"], ["ごっく", "しじゅうご"],
+    ["ご かける じゅうは", "ごじゅう"],
+  ],
+};
 const STORAGE_KEY = "math10-progress-v1";
 const levels = [
   ...[2, 3, 5].map((table) => ({
@@ -94,6 +115,8 @@ const levels = [
 
 const state = {
   data: loadData(),
+  screen: "home",
+  screenHistory: [],
   mode: "mix",
   currentLevel: levels.find((level) => level.id === "one-no-carry"),
   currentQuestions: [],
@@ -159,6 +182,7 @@ const screens = {
 
 const els = {
   homeButton: document.querySelector("#homeButton"),
+  backButton: document.querySelector("#backButton"),
   topEyebrow: document.querySelector("#topEyebrow"),
   topTitle: document.querySelector("#topTitle"),
   soundButton: document.querySelector("#soundButton"),
@@ -279,6 +303,7 @@ function focusAnswerInput() {
 function wireEvents() {
   configureAnswerInput();
   els.homeButton.addEventListener("click", () => showScreen("home"));
+  els.backButton.addEventListener("click", goBack);
   els.openMathButton.addEventListener("click", () => {
     state.mode = els.tabs.find((tab) => tab.classList.contains("active")).dataset.mode;
     renderLevels();
@@ -518,12 +543,28 @@ function multiplicationGroups(a, b, highlightLast = false) {
   ).join("")}</div>`;
 }
 
+function multiplicationReading(a, b, withAnswer = false) {
+  const chant = multiplicationChants[a]?.[b - 1];
+  if (!chant) return "";
+  return withAnswer ? `${chant[0]} ${chant[1]}` : chant[0];
+}
+
+function learningEquation(a, b, withAnswer = false) {
+  const equation = `${a} × ${b}${withAnswer ? ` = ${a * b}` : ""}`;
+  return `<ruby>${equation}<rt>${multiplicationReading(a, b, withAnswer)}</rt></ruby>`;
+}
+
+function learningSuccess(question) {
+  return state.currentLevel.learningTable
+    ? `できたね！ ${multiplicationReading(question.a, question.b, true)}` : "できたね！";
+}
+
 function renderLesson() {
   const a = state.lessonTable;
   const b = state.lessonGroups;
   els.lessonTitle.textContent = `${a}のだんを みてみよう`;
   els.lessonDemo.innerHTML = multiplicationGroups(a, b, true);
-  els.lessonEquation.textContent = `${a} × ${b} = ${a * b}`;
+  els.lessonEquation.innerHTML = learningEquation(a, b, true);
   els.lessonMessage.textContent = b === 1 ? `${a}こずつ、1くみぶん。` : `${a}こずつ、${b}くみぶん。${a * (b - 1)}こに ${a}こ たすと ${a * b}こ。`;
   els.lessonNextButton.disabled = b === 10;
   els.lessonBackButton.disabled = b === 1;
@@ -729,9 +770,13 @@ function renderQuestion() {
       button.addEventListener("click", () => submitKanjiAnswer(choice));
       els.kanjiChoices.append(button);
     });
+  } else if (state.currentLevel.learningTable) {
+    els.problemText.classList.add("learning-problem");
+    els.problemText.innerHTML = learningEquation(question.a, question.b);
   } else {
     els.problemText.textContent = `${question.a} ${question.operation} ${question.b}`;
   }
+  els.problemText.classList.toggle("learning-problem", Boolean(state.currentLevel.learningTable));
   if (isKanji) els.quizLevelLabel.textContent = `${currentPlayer().name} / ${kanjiLevel.title} / ${kanjiProgressLabel()}`;
   els.questionCounter.textContent = `${state.reviewing ? "ふくしゅう " : ""}${state.currentIndex + 1} / ${quizQuestionCount()}`;
   els.progressFill.style.width = `${(state.currentIndex / quizQuestionCount()) * 100}%`;
@@ -817,10 +862,13 @@ function submitAnswer() {
   state.currentIndex += 1;
   els.progressFill.style.width = `${(state.currentIndex / quizQuestionCount()) * 100}%`;
   if (correct) {
-    if (state.currentIndex >= quizQuestionCount()) {
+    if (state.currentLevel.learningTable) {
+      els.feedbackText.textContent = learningSuccess(question);
+      showNextQuestionButton();
+    } else if (state.currentIndex >= quizQuestionCount()) {
       finishQuiz();
     } else {
-      els.feedbackText.textContent = "いいね！";
+      els.feedbackText.textContent = state.currentLevel.learningTable ? learningSuccess(question) : "いいね！";
       const questions = state.currentQuestions;
       const nextIndex = state.currentIndex;
       setTimeout(() => {
@@ -876,7 +924,7 @@ function submitCorrection(answer) {
   state.correctionQuestion = null;
   state.acceptingAnswer = false;
   els.submitAnswerButton.disabled = true;
-  els.feedbackText.textContent = "できたね！";
+  els.feedbackText.textContent = learningSuccess(question);
   showNextQuestionButton();
 }
 
@@ -918,7 +966,7 @@ function submitReviewAnswer(answer) {
   [...els.kanjiChoices.children].forEach((button) => { button.disabled = true; });
   state.currentIndex += 1;
   els.progressFill.style.width = `${state.currentIndex / quizQuestionCount() * 100}%`;
-  els.feedbackText.textContent = "できたね！";
+  els.feedbackText.textContent = learningSuccess(question);
   showNextQuestionButton();
 }
 
@@ -2198,7 +2246,32 @@ function updateTimer() {
   els.timerDisplay.textContent = `${seconds}びょう`;
 }
 
-function showScreen(name) {
+function goBack() {
+  const previous = state.screenHistory.pop();
+  if (previous) showScreen(previous, { remember: false });
+}
+
+function showScreen(name, { remember = true } = {}) {
+  if (remember && name !== state.screen) {
+    if (name === "home") {
+      state.screenHistory = [];
+    } else {
+      const ancestor = state.screenHistory.lastIndexOf(name);
+      if (ancestor >= 0) state.screenHistory.splice(ancestor);
+      // 終了した問題画面を履歴に残さず、結果からは選択画面へ戻る。
+      else if (!(state.screen === "quiz" && name === "result")
+        && !(state.screen === "result" && name === "quiz" && !state.reviewing)) state.screenHistory.push(state.screen);
+    }
+  }
+  if (name === "result" && state.reviewing) {
+    state.reviewing = false;
+    state.currentQuestions = state.mainQuestions;
+    state.currentIndex = state.currentQuestions.length;
+    const { score, seconds, isNewRecord } = state.resultStats;
+    renderResult(score, seconds, isNewRecord);
+  }
+  state.screen = name;
+  els.backButton.hidden = state.screenHistory.length === 0;
   if (name !== "quiz") {
     clearInterval(state.timer);
     state.acceptingAnswer = false;

@@ -12,7 +12,7 @@ function harness(){
  const tasks=[];const nodes=new Map();
  function node(){const classes=new Set();return {children:[],_html:"",set innerHTML(v){this._html=v;this.children=[]},get innerHTML(){return this._html},value:"",textContent:"",style:{},classList:{add(c){classes.add(c)},remove(c){classes.delete(c)},contains(c){return classes.has(c)},toggle(c,v){if(v)classes.add(c);else classes.delete(c)}},append(n){this.children.push(n)},addEventListener(){},closest(){return node()},querySelector(){return node()},focus(){},blur(){}}}
  const doc={querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []},createElement:node,body:node()};
- const api=new Function("document","localStorage","performance","setTimeout","setInterval","clearInterval","clearTimeout","window",bank+"\n"+source+"\nreturn {state,els,levels,kanjiLevel,kanjiProgress,startQuiz,beginQuiz,renderQuestion,submitAnswer,submitKanjiAnswer,goNextAfterHint,startMistakeReview,finishQuiz,finishMistakeReview,makeQuestionSet,renderLesson,updateTimer,showScreen};")(doc,{getItem:()=>saved,setItem(k,v){saved=v}},{now:()=>now},(fn,ms)=>{tasks.push({fn,ms});return tasks.length},()=>1,()=>{},()=>{},{crypto:{randomUUID:()=> "id"}});
+ const api=new Function("document","localStorage","performance","setTimeout","setInterval","clearInterval","clearTimeout","window",bank+"\n"+source+"\nreturn {state,els,levels,kanjiLevel,kanjiProgress,startQuiz,beginQuiz,renderQuestion,submitAnswer,submitKanjiAnswer,goNextAfterHint,startMistakeReview,finishQuiz,finishMistakeReview,makeQuestionSet,renderLesson,updateTimer,showScreen,goBack,multiplicationReading};")(doc,{getItem:()=>saved,setItem(k,v){saved=v}},{now:()=>now},(fn,ms)=>{tasks.push({fn,ms});return tasks.length},()=>1,()=>{},()=>{},{crypto:{randomUUID:()=> "id"}});
  api.state.sound=false;
  if(!api.state.data.players.length)api.state.data={players:[{id:"p",name:"p"}],currentPlayerId:"p",records:[]};
  return {...api,flush(ms){const matches=tasks.filter(t=>t.ms===ms);for(const t of matches){tasks.splice(tasks.indexOf(t),1);t.fn();}}};
@@ -20,10 +20,10 @@ function harness(){
 let api=harness();
 for(const a of [2,3,5]){
  api.state.mode="mul";api.startQuiz("multiply-learn-"+a);
- assert(api.state.lessonTable===a&&api.els.lessonEquation.textContent===a+" × 1 = "+a,"lesson intro");
+ assert(api.state.lessonTable===a&&api.els.lessonEquation.innerHTML.includes(a+" × 1 = "+a),"lesson intro");
  for(let b=1;b<=10;b++){
   api.state.lessonGroups=b;api.renderLesson();
-  assert(api.els.lessonEquation.textContent===a+" × "+b+" = "+a*b,"lesson product");
+  assert(api.els.lessonEquation.innerHTML.includes(a+" × "+b+" = "+a*b),"lesson product");
   assert((api.els.lessonDemo.innerHTML.match(/class="multiplication-group(?: new-group)?"/g)||[]).length===b,"group count");
  }
  assert(api.els.lessonNextButton.disabled,"limit ten");
@@ -45,7 +45,7 @@ for(const a of [2,3,5]){
    api.els.answerInput.value=String(q.answer);api.submitAnswer();
    assert(!api.state.correctionQuestion&&!api.state.acceptingAnswer,"corrected");
    api.goNextAfterHint();
-  }else api.flush(260);
+  }else api.goNextAfterHint();
  }
  assert(api.state.resultStats.score===8,"original score eight");
  assert(!api.els.reviewMistakesButton.hidden,"review button");
@@ -112,5 +112,48 @@ api.beginQuiz("one-multiply");
 api.els.answerInput.value=String(api.state.currentQuestions[0].answer);api.submitAnswer();
 api.showScreen("home");api.flush(260);
 assert(!api.state.acceptingAnswer,"delayed next question cannot restart after leaving quiz");
-console.log("PASS: lessons ×1–×10, diagrams, previous answer cues, immediate corrections, final math and kanji error-only review, scores and time, duplicate answers and records, saved kanji resume and progress.");
+// Full chants are visible in the lesson; unanswered questions never expose the product reading.
+for(const a of [2,3,5]) {
+ for(let b=1;b<=10;b++) {
+  const prompt=api.multiplicationReading(a,b);
+  const full=api.multiplicationReading(a,b,true);
+  assert(full.startsWith(prompt+" ")&&full.length>prompt.length,"full chant includes product reading");
+  if(b===10) assert(prompt.includes("かける じゅうは"),"ordinary reading for ten");
+ }
+}
+assert(api.multiplicationReading(2,1,true)==="にいちが に","two times one chant");
+assert(api.multiplicationReading(3,3,true)==="さざんが く","irregular three times three chant");
+assert(api.multiplicationReading(3,6,true)==="さぶろく じゅうはち","irregular three times six chant");
+assert(api.multiplicationReading(5,9,true)==="ごっく しじゅうご","irregular five times nine chant");
+// Back follows pages, skips completed quizzes, and does not create or change records.
+api.showScreen("home");assert(api.els.backButton.hidden,"no back on home");
+api.showScreen("mathHome");api.startQuiz("multiply-learn-2");
+api.state.lessonGroups=4;api.renderLesson();api.beginQuiz("multiply-learn-2");
+assert(api.els.problemText.innerHTML.includes("<rt>にいちが</rt>"),"prompt-only furigana");
+api.els.answerInput.value="2";api.submitAnswer();
+assert(api.els.feedbackText.textContent.includes("にいちが に"),"full chant after success");
+api.goBack();assert(api.state.screen==="lesson"&&api.state.lessonGroups===4,"back to lesson without losing group position");
+api.goBack();assert(api.state.screen==="mathHome","lesson back to selection");
+api.goBack();assert(api.state.screen==="home"&&api.els.backButton.hidden,"selection back home");
+for(const screen of ["vision","reaction","sequence","flash","ranking"]) {
+ api.showScreen(screen);assert(!api.els.backButton.hidden,"back available on "+screen);
+ api.goBack();assert(api.state.screen==="home","back from "+screen);
+}
+api.showScreen("mathHome");api.state.mode="mul";api.beginQuiz("multiply-2-3-5");
+for(let i=0;i<10;i++) {
+ const q=api.state.currentQuestions[i];api.els.answerInput.value=String(i===0?q.answer+1:q.answer);api.submitAnswer();
+ if(i===0){api.els.answerInput.value=String(q.answer);api.submitAnswer();api.goNextAfterHint();}else api.flush(260);
+}
+const countBeforeBack=api.state.data.records.length, scoreBeforeBack=JSON.stringify(api.state.resultStats);
+api.showScreen("ranking");api.goBack();assert(api.state.screen==="result","ranking returns to result");
+api.startMistakeReview();api.goBack();assert(api.state.screen==="result"&&!api.state.reviewing,"back exits review to result");
+assert(api.state.currentQuestions===api.state.mainQuestions,"original questions restored after leaving review");
+assert(api.state.data.records.length===countBeforeBack&&JSON.stringify(api.state.resultStats)===scoreBeforeBack,"back preserves records and score");
+api.goBack();assert(api.state.screen==="mathHome","results back to selection, not completed quiz");
+api.beginQuiz("multiply-2-3-5");
+for(let i=0;i<10;i++){api.els.answerInput.value=String(api.state.currentQuestions[i].answer);api.submitAnswer();api.flush(260);}
+api.beginQuiz("multiply-2-3-5");api.goBack();
+assert(api.state.screen==="mathHome","new attempt cannot return to stale previous results");
+api.showScreen("home");assert(api.state.screenHistory.length===0,"home clears history");
+console.log("PASS: lessons ×1–×10, diagrams, previous answer cues, immediate corrections, final math and kanji error-only review, scores and time, duplicate answers and records, saved kanji resume and progress, furigana and page navigation.");
 
