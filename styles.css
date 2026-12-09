@@ -2046,3 +2046,19 @@ dialog::backdrop {
 .kanji-problem { display: block; }
 .kanji-active #quizScreen .problem-board { grid-column: 1 / -1; }
 .kanji-active #quizScreen { grid-template-columns: minmax(0, 1fr); }
+
+.lesson-board {
+  padding: clamp(16px, 4vw, 32px);
+  margin-bottom: 20px;
+  background: #fffdf5;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
+.lesson-board p, .learning-hint p { line-height: 1.8; }
+.lesson-equation { font-size: clamp(32px, 6vw, 48px); font-weight: 900; }
+.lesson-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.learning-hint { width: 100%; padding: 12px 0; text-align: center; }
+.multiplication-group.new-group { background: #fff0ba; border-color: #b77b00; }
+.lesson-board .multiplication-group { font-size: 18px; padding: 12px; }
+.lesson-actions button:disabled { opacity: 0.5; cursor: default; }
