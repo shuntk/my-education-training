@@ -35,6 +35,8 @@ const multiplicationChants = {
     ["ご かける じゅうは", "ごじゅう"],
   ],
 };
+let handwritingGame;
+let handwritingImport;
 const STORAGE_KEY = "math10-progress-v1";
 const levels = [
   ...[2, 3, 5].map((table) => ({
@@ -171,6 +173,8 @@ const screens = {
   home: document.querySelector("#homeScreen"),
   mathHome: document.querySelector("#mathHomeScreen"),
   lesson: document.querySelector("#lessonScreen"),
+  writingHome: document.querySelector("#writingHomeScreen"),
+  writing: document.querySelector("#writingScreen"),
   vision: document.querySelector("#visionScreen"),
   reaction: document.querySelector("#reactionScreen"),
   sequence: document.querySelector("#sequenceScreen"),
@@ -191,6 +195,7 @@ const els = {
   openRankingButton: document.querySelector("#openRankingButton"),
   openMathButton: document.querySelector("#openMathButton"),
   openKanjiButton: document.querySelector("#openKanjiButton"),
+  openWritingButton: document.querySelector("#openWritingButton"),
   kanjiChoices: document.querySelector("#kanjiChoices"),
   openVisionButton: document.querySelector("#openVisionButton"),
   openReactionButton: document.querySelector("#openReactionButton"),
@@ -312,6 +317,10 @@ function wireEvents() {
   els.openKanjiButton.addEventListener("click", () => {
     state.mode = "kanji";
     startQuiz(kanjiLevel.id);
+  });
+  els.openWritingButton.addEventListener("click", () => showScreen("writingHome"));
+  document.querySelectorAll("[data-writing-mode]").forEach((button) => {
+    button.addEventListener("click", () => openHandwriting(button.dataset.writingMode));
   });
   els.openVisionButton.addEventListener("click", () => {
     resetVisionBoard();
@@ -484,6 +493,27 @@ function renderLevels() {
   });
 }
 
+async function openHandwriting(mode) {
+  showScreen("writing");
+  screens.writing.setAttribute("aria-busy", "true");
+  try {
+    handwritingImport ||= import("./handwriting.js?v=29").catch((error) => { handwritingImport=null; throw error; });
+    const { createHandwritingGame } = await handwritingImport;
+    if (state.screen !== "writing") return;
+    handwritingGame ||= createHandwritingGame({
+      root: screens.writing, getData: () => state.data, saveData, currentPlayer,
+      isActive: () => state.screen === "writing", onRanking: (levelId) => {
+        els.rankingLevelSelect.value = `${levelId}:writing`;
+        showScreen("ranking");
+      },
+    });
+    await handwritingGame.start(mode);
+  } catch (error) {
+    screens.writing.textContent = "じゅんびが できなかったよ。ホームから もういちど ためしてね。";
+    console.error(error);
+  } finally { screens.writing.removeAttribute("aria-busy"); }
+}
+
 function renderRankingOptions() {
   els.rankingLevelSelect.innerHTML = "";
   levels.forEach((level) => {
@@ -494,6 +524,12 @@ function renderRankingOptions() {
       els.rankingLevelSelect.append(option);
     });
   });
+  for (const [mode, label] of [["learn", "おぼえる"], ["test", "テスト"]]) {
+    const option = document.createElement("option");
+    option.value = `kanji-handwriting-${mode}-grade-one-10:writing`;
+    option.textContent = `かん字を かこう・${label}・10もん`;
+    els.rankingLevelSelect.append(option);
+  }
   const legacyKanjiOption = document.createElement("option");
   legacyKanjiOption.value = "kanji-grade-one:kanji";
   legacyKanjiOption.textContent = "かん字・これまでの10もん";
@@ -2252,6 +2288,7 @@ function goBack() {
 }
 
 function showScreen(name, { remember = true } = {}) {
+  if (state.screen === "writing" && name !== "writing") handwritingGame?.pause();
   if (remember && name !== state.screen) {
     if (name === "home") {
       state.screenHistory = [];
@@ -2304,6 +2341,8 @@ function showScreen(name, { remember = true } = {}) {
     home: ["まなびトレーニング", "きょうのチャレンジ"],
     mathHome: ["1・2年生のさんすう", "さんすう10もんチャレンジ"],
     lesson: ["かけ算の れんしゅう", "まとまりで かんがえよう"],
+    writingHome: ["1年生の かん字", "かん字を かこう（おためし）"],
+    writing: ["1年生の かん字", "かん字を かこう"],
     vision: ["数字タップ", "1から25チャレンジ"],
     reaction: ["反射タップ", "光ったマスをタップ"],
     sequence: ["順番記憶", "光った順番を覚える"],
@@ -2318,6 +2357,7 @@ function showScreen(name, { remember = true } = {}) {
   els.topEyebrow.textContent = labels[name][0];
   els.topTitle.textContent = labels[name][1];
   if (name === "ranking") renderRanking();
+  if (name === "writing") handwritingGame?.resume();
 }
 
 function celebrate() {
