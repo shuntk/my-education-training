@@ -1,4 +1,4 @@
-import { kanjiQuestions } from "./kanji-data.js?v=24";
+import { kanjiQuestions } from "./kanji-data.js?v=31";
 
 export const writingLevelId = (mode) => `kanji-handwriting-${mode}-grade-one-10`;
 export const writingGroups = [
@@ -42,13 +42,36 @@ export function writingProgress(data, playerId, mode = "learn") {
   return player[mode] ||= { round: 0, order: [], completed: 0, session: null };
 }
 
+function readingVariants(character) {
+  const readings = new Set();
+  return kanjiQuestions.filter((question) => {
+    if (question.answer !== character) return false;
+    const key = question.readingKey || question.reading;
+    if (readings.has(key)) return false;
+    readings.add(key);
+    return true;
+  });
+}
+
 export function writingSession(data, playerId, mode = "learn") {
   const progress = writingProgress(data, playerId, mode);
   if (progress.session) return progress.session;
+  // Finish any saved old session, then rebuild its next weak-practice pass using distinct readings.
+  if (mode === "weak" && progress.questionVersion !== 2) {
+    progress.order = [];
+    progress.completed = 0;
+  }
   if (progress.order.length === progress.completed) {
     if (mode === "weak") {
-      // Cover every weak character before starting another pass, even with >10 characters.
-      progress.order = writingWeakCharacters(data, playerId).map((item) => item.character);
+      // At most two different readings per character, rotated across passes when there are three or more.
+      const selected = writingWeakCharacters(data, playerId).flatMap(({ character }) => {
+        const variants = readingVariants(character);
+        return Array.from({ length: Math.min(2, variants.length) }, (_, index) =>
+          variants[(progress.round * 2 + index) % variants.length]);
+      });
+      progress.order = selected.map((question) => question.answer);
+      progress.questionIds = selected.map((question) => question.id);
+      progress.questionVersion = 2;
       if (!progress.order.length) return null;
     } else {
       const groups = progress.round === 0 ? writingGroups : shuffle(writingGroups);
@@ -58,10 +81,16 @@ export function writingSession(data, playerId, mode = "learn") {
     progress.completed = 0;
     progress.round += 1;
   }
-  const questions = progress.order.slice(progress.completed, progress.completed + 10).map((character) => {
+  let end = Math.min(progress.completed + 10, progress.order.length);
+  // Keep a character's two questions in the same session; a batch may therefore contain nine questions.
+  if (mode === "weak" && end < progress.order.length && progress.order[end - 1] === progress.order[end]) end -= 1;
+  const questions = progress.order.slice(progress.completed, end).map((character, index) => {
     const group = writingGroups.find((item) => item.characters.includes(character));
-    const variants = kanjiQuestions.filter((q) => q.answer === character);
-    return { ...variants[(progress.round - 1) % variants.length], group: group.name };
+    const variants = readingVariants(character);
+    const selected = mode === "weak"
+      ? variants.find((q) => q.id === progress.questionIds[progress.completed + index])
+      : variants[(progress.round - 1) % variants.length];
+    return { ...selected, group: group.name };
   });
   progress.session = { questions, answers: [], elapsedMs: 0, hints: {} };
   return progress.session;

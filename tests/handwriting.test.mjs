@@ -6,7 +6,7 @@ const dataSource = read("handwriting-data.js").replace(/^import .*;\n/, "").repl
 const gradingSource = read("handwriting-model.js").slice(read("handwriting-model.js").indexOf("const lookalikes")).replace("export ", "");
 const controllerSource = read("handwriting.js").replace(/^import .*;\n/gm, "").replace("export ", "");
 function assert(value, message) { if (!value) throw new Error(message); }
-const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting};")();
+const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {kanjiQuestions, gradeOneKanji, writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting};")();
 let data = {};
 for (const mode of ["learn", "test"]) {
   const seen = [];
@@ -117,18 +117,68 @@ const many = {writingStats:{p:{}}};
 const manyCharacters = [...api.writingGroups.map(g=>g.characters).join("")].slice(0,15);
 manyCharacters.forEach((c,i)=>{many.writingStats.p[c]={mistakes:15-i,help:0};});
 const seenWeak=[];
-for(let run=0;run<2;run++) {
+while(api.writingProgress(many,"p","weak").round === 0 || api.writingProgress(many,"p","weak").completed < api.writingProgress(many,"p","weak").order.length) {
   const session=api.writingSession(many,"p","weak");
-  assert(session.questions.length===(run===0?10:5), "weak practice caps sessions at ten");
+  assert(session.questions.length>0 && session.questions.length<=10, "weak practice caps sessions at ten");
   for(let i=0;i<session.questions.length;i++) {
     seenWeak.push(session.questions[i].answer);
     api.saveWritingAnswer(many,"p",i,true,"weak");
   }
   api.writingProgress(many,"p","weak").session=null;
 }
-assert(new Set(seenWeak).size===15, "all weak characters covered without starving lower counts");
+assert(new Set(seenWeak).size===15 && seenWeak.length===17, "cover every weak character once per reading, up to two");
+assert(seenWeak.filter(c=>c==="一").length===1 && seenWeak.filter(c=>c==="人").length===2, "one-reading characters never repeat; multi-reading characters get two");
 assert(api.writingWeakCharacters(many,"other").length===0, "difficulty counts belong to player");
 assert(api.writingSession({},"new","weak")===null, "empty weak mode produces no questions");
+const mixed = {writingStats:{p:{"一":{mistakes:3,help:0},"学":{mistakes:2,help:0},"草":{mistakes:1,help:0}}}};
+const mixedSession=api.writingSession(mixed,"p","weak");
+assert(mixedSession.questions.map(q=>q.answer).join("")==="一学学草草", "weak characters remain grouped and prioritized");
+assert(mixedSession.questions.filter(q=>q.answer==="学").map(q=>q.reading).join(",")==="まな,がっ", "practice learning and school readings together");
+assert(mixedSession.questions.filter(q=>q.answer==="草").map(q=>q.reading).join(",")==="くさ,そう", "practice grass and grassland readings together");
+assert(new Set(mixedSession.questions.map(q=>q.id)).size===5, "no duplicate question in weak pass");
+
+const rotating={writingStats:{p:{"日":{mistakes:2,help:0},"生":{mistakes:1,help:0}}}};
+const readings={日:new Set(),生:new Set()};
+for(let pass=0;pass<2;pass++) {
+  const session=api.writingSession(rotating,"p","weak");
+  assert(session.questions.length===4,"at most two per multi-reading character in each pass");
+  for(let i=0;i<session.questions.length;i++) {
+    const q=session.questions[i];readings[q.answer].add(q.readingKey);
+    api.saveWritingAnswer(rotating,"p",i,true,"weak");
+  }
+  api.writingProgress(rotating,"p","weak").session=null;
+}
+assert(readings.日.size===3 && readings.生.size===4,"later passes cover third and fourth readings");
+
+const boundary={writingStats:{p:{"学":{mistakes:1,help:0}}}};
+[..."一二三四五六七八九"].forEach(c=>{boundary.writingStats.p[c]={mistakes:2,help:0};});
+const boundaryFirst=api.writingSession(boundary,"p","weak");
+assert(boundaryFirst.questions.length===9,"keep the two questions together when only one batch slot remains");
+for(let i=0;i<9;i++)api.saveWritingAnswer(boundary,"p",i,true,"weak");
+api.writingProgress(boundary,"p","weak").session=null;
+const boundaryNext=api.writingSession(boundary,"p","weak");
+assert(boundaryNext.questions.length===2 && boundaryNext.questions.every(q=>q.answer==="学"),"continue with both readings in next batch");
+
+const oldQuestion=api.kanjiQuestions.find(q=>q.answer==="学");
+const oldWeakSession={questions:[oldQuestion],answers:[],elapsedMs:0};
+const oldWeak={writingStats:{p:{"学":{mistakes:1,help:0}}},writingProgress:{p:{weak:{round:1,order:["学"],completed:0,session:oldWeakSession}}}};
+assert(api.writingSession(oldWeak,"p","weak")===oldWeakSession,"preserve an in-progress legacy weak session");
+api.saveWritingAnswer(oldWeak,"p",0,true,"weak");api.writingProgress(oldWeak,"p","weak").session=null;
+assert(api.writingSession(oldWeak,"p","weak").questions.length===2,"apply two-reading policy after legacy session ends");
+
+const approved=new Set(api.gradeOneKanji);
+const keys=new Set();
+for(const q of api.kanjiQuestions) {
+  assert((q.sentence.match(/\{\}/g)||[]).length===1,"exactly one target blank");
+  assert(!q.sentence.includes(q.answer),"the prompt never reveals the target character elsewhere");
+  assert(approved.has(q.answer) && q.distractors.length===2 && new Set([q.answer,...q.distractors]).size===3,"three distinct grade-one choices");
+  for(const c of (q.sentence+q.distractors.join("")).match(/[\u3400-\u9fff]/gu)||[])assert(approved.has(c),"all other kanji must belong to approved 80");
+  const key=q.answer+":"+q.readingKey;
+  assert(!keys.has(key),"one question per canonical reading");keys.add(key);
+}
+for(const character of "一二三四五六七八九十百千円")assert(api.kanjiQuestions.filter(q=>q.answer===character).length===1,"do not expand number variants");
+assert(api.kanjiQuestions.find(q=>q.id==="kanji-98").answer==="玉","existing question IDs remain stable");
+assert(api.kanjiQuestions.find(q=>q.sentence==="{}校で べんきょうする。").readingKey==="がく","surface gemination keeps canonical reading");
 const cumulative = {};
 const q = api.writingSession(cumulative,"p").questions[0];
 api.saveWritingHint(cumulative,"p",0);
