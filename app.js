@@ -1,5 +1,5 @@
-import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=24";
-import { writingWeakCharacters } from "./handwriting-data.js?v=30";
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=31";
+import { writingWeakCharacters } from "./handwriting-data.js?v=31";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -504,7 +504,7 @@ function renderWritingHome() {
   const characters = writingWeakCharacters(state.data, currentPlayer().id);
   els.writingWeakButton.disabled = characters.length === 0;
   els.writingWeakSummary.textContent = characters.length
-    ? `まちがえた・わからなかった ${characters.length}字を、10もんずつ やりなおそう。`
+    ? `まちがえた・わからなかった ${characters.length}字を、1字に 1〜2もんずつ やりなおそう。`
     : "まだ きろくは ないよ。おぼえる・テストに ちょうせんしよう。";
   els.writingWeakList.innerHTML = "";
   characters.forEach(({ character, mistakes, help }) => {
@@ -518,7 +518,7 @@ async function openHandwriting(mode) {
   showScreen("writing");
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=30").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=31").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({

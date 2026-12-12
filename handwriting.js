@@ -1,4 +1,4 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=30";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=31";
 import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting } from "./handwriting-model.js?v=29";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
@@ -100,7 +100,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
   function updateProgress() {
     const p = progress();
     el.Progress.textContent = mode === "weak"
-      ? `${player.name} / にがての ふくしゅう・${p.completed} / ${p.order.length}字`
+      ? `${player.name} / にがての ふくしゅう・${p.completed} / ${p.order.length}もん`
       : `${player.name} / ${p.round}しゅうめ・${p.completed} / 80字`;
   }
   function updateHistory() {
