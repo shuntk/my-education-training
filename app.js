@@ -1,4 +1,5 @@
 import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=24";
+import { writingWeakCharacters } from "./handwriting-data.js?v=30";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -171,6 +172,7 @@ const state = {
 
 const screens = {
   home: document.querySelector("#homeScreen"),
+  kanjiHome: document.querySelector("#kanjiHomeScreen"),
   mathHome: document.querySelector("#mathHomeScreen"),
   lesson: document.querySelector("#lessonScreen"),
   writingHome: document.querySelector("#writingHomeScreen"),
@@ -195,6 +197,10 @@ const els = {
   openRankingButton: document.querySelector("#openRankingButton"),
   openMathButton: document.querySelector("#openMathButton"),
   openKanjiButton: document.querySelector("#openKanjiButton"),
+  openKanjiReadingButton: document.querySelector("#openKanjiReadingButton"),
+  writingWeakButton: document.querySelector("#writingWeakButton"),
+  writingWeakSummary: document.querySelector("#writingWeakSummary"),
+  writingWeakList: document.querySelector("#writingWeakList"),
   openWritingButton: document.querySelector("#openWritingButton"),
   kanjiChoices: document.querySelector("#kanjiChoices"),
   openVisionButton: document.querySelector("#openVisionButton"),
@@ -314,7 +320,8 @@ function wireEvents() {
     renderLevels();
     showScreen("mathHome");
   });
-  els.openKanjiButton.addEventListener("click", () => {
+  els.openKanjiButton.addEventListener("click", () => showScreen("kanjiHome"));
+  els.openKanjiReadingButton.addEventListener("click", () => {
     state.mode = "kanji";
     startQuiz(kanjiLevel.id);
   });
@@ -493,11 +500,25 @@ function renderLevels() {
   });
 }
 
+function renderWritingHome() {
+  const characters = writingWeakCharacters(state.data, currentPlayer().id);
+  els.writingWeakButton.disabled = characters.length === 0;
+  els.writingWeakSummary.textContent = characters.length
+    ? `まちがえた・わからなかった ${characters.length}字を、10もんずつ やりなおそう。`
+    : "まだ きろくは ないよ。おぼえる・テストに ちょうせんしよう。";
+  els.writingWeakList.innerHTML = "";
+  characters.forEach(({ character, mistakes, help }) => {
+    const item = document.createElement("li");
+    item.textContent = `${character}：まちがい ${mistakes}かい・わからない ${help}かい`;
+    els.writingWeakList.append(item);
+  });
+}
+
 async function openHandwriting(mode) {
   showScreen("writing");
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=29").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=30").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({
@@ -2339,6 +2360,7 @@ function showScreen(name, { remember = true } = {}) {
   document.body.classList.toggle("kanji-active", name === "quiz" && state.mode === "kanji");
   const labels = {
     home: ["まなびトレーニング", "きょうのチャレンジ"],
+    kanjiHome: ["1年生の かん字", "よみ・かき"],
     mathHome: ["1・2年生のさんすう", "さんすう10もんチャレンジ"],
     lesson: ["かけ算の れんしゅう", "まとまりで かんがえよう"],
     writingHome: ["1年生の かん字", "かん字を かこう（おためし）"],
@@ -2357,6 +2379,7 @@ function showScreen(name, { remember = true } = {}) {
   els.topEyebrow.textContent = labels[name][0];
   els.topTitle.textContent = labels[name][1];
   if (name === "ranking") renderRanking();
+  if (name === "writingHome") renderWritingHome();
   if (name === "writing") handwritingGame?.resume();
 }
 

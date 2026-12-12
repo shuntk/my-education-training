@@ -6,7 +6,7 @@ const dataSource = read("handwriting-data.js").replace(/^import .*;\n/, "").repl
 const gradingSource = read("handwriting-model.js").slice(read("handwriting-model.js").indexOf("const lookalikes")).replace("export ", "");
 const controllerSource = read("handwriting.js").replace(/^import .*;\n/gm, "").replace("export ", "");
 function assert(value, message) { if (!value) throw new Error(message); }
-const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {writingGroups, writingProgress, writingSession, saveWritingAnswer, judgeHandwriting};")();
+const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting};")();
 let data = {};
 for (const mode of ["learn", "test"]) {
   const seen = [];
@@ -65,7 +65,7 @@ function draw() {
   el("Canvas").events.pointerdown(event); el("Canvas").events.pointerup(event);
 }
 await game.start("learn");
-assert(!el("ModelHint").hidden && el("ModelHint").textContent === "一", "learning shows sample");
+assert(el("ModelHint").hidden && !el("Hint").hidden, "learning hides sample until requested");
 assert(el("Check").disabled, "blank cannot submit");
 draw(); response = [{character:"一", score:0.9}]; now+=1000; await click("Check"); click("Next");
 assert(el("ModelHint").textContent === "二", "next character");
@@ -73,14 +73,22 @@ draw(); response = [{character:"人", score:0.9}, {character:"二",score:0.01}];
 assert(api.writingProgress(data,"child").session.answers[1].correct === false, "first incorrect retained");
 response = [{character:"二",score:0.9}]; await click("Check"); click("Next");
 assert(api.writingProgress(data,"child").completed === 2, "retry not counted twice");
-for(let i=2;i<10;i++) click("Later");
-assert(data.records.length===1 && data.records[0].score===1 && data.records[0].questionCount===10, "original score and single record");
+assert(data.writingStats.child["二"].mistakes === 1, "count incorrect question once across retries");
+assert(el("ModelHint").hidden, "new learning question hides answer");
+click("Hint"); click("Hint"); click("Hint");
+assert(data.writingStats.child["三"].help === 1, "repeated hints count once");
+await game.start("learn");
+assert(!el("ModelHint").hidden && el("Counter").textContent.includes("3 / 10"), "requested hint survives resume");
+draw(); response=[{character:"三",score:0.9}]; await click("Check"); click("Next");
+for(let i=3;i<10;i++) click("Later");
+assert(data.records.length===1 && data.records[0].score===2 && data.records[0].questionCount===10, "original score and single record");
 const original = JSON.stringify(data);
 click("Ranks");
 assert(rankingLevel === "kanji-handwriting-learn-grade-one-10", "ranking opens current mode");
 click("Review");
-assert(el("Counter").textContent.includes("1 / 9"), "only incorrect/deferred characters reviewed");
+assert(el("Counter").textContent.includes("1 / 9"), "incorrect, hinted-but-correct, and deferred characters reviewed");
 for(let i=0;i<9;i++) {
+  assert(el("ModelHint").hidden, "review starts without sample");
   draw(); response=[{character:el("ModelHint").textContent,score:0.9}]; await click("Check"); click("Next");
 }
 assert(JSON.stringify(data)===original, "review preserves score and cycle progress");
@@ -89,7 +97,48 @@ assert(el("ModelHint").hidden && el("Hint").hidden, "test hides sample and hint"
 assert(api.writingProgress(data,"child","test").completed===0 && api.writingProgress(data,"child","learn").completed===10, "modes separate in controller");
 draw(); response=[{character:"?",score:0.1}]; await click("Check");
 assert(api.writingProgress(data,"child","test").completed===0 && el("Next").hidden, "uncertain recognition never marks wrong or advances");
+const normalProgress = JSON.stringify({learn:api.writingProgress(data,"child","learn"),test:api.writingProgress(data,"child","test")});
+const statsBeforeWeak = JSON.stringify(data.writingStats);
+const recordsBeforeWeak = data.records.length;
+await game.start("weak");
+assert(el("Title").textContent === "にがてを れんしゅう", "weak practice starts");
+const weakSession = api.writingProgress(data,"child","weak").session;
+assert(weakSession.questions.length === 9 && weakSession.questions[0].answer === "二", "weak mode uses only recorded difficulties, prioritizing mistakes");
+for (const q of weakSession.questions) {
+  draw(); response=[{character:q.answer,score:0.9}]; await click("Check"); click("Next");
+}
+assert(JSON.stringify({learn:api.writingProgress(data,"child","learn"),test:api.writingProgress(data,"child","test")})===normalProgress, "weak practice never advances normal cycles");
+assert(JSON.stringify(data.writingStats)===statsBeforeWeak && data.records.length===recordsBeforeWeak, "weak successes keep cumulative counts and original rankings");
 active=false;game.pause();const paused=JSON.stringify(data);now+=10000;game.resume();
 assert(JSON.stringify(data)===paused, "leaving does not advance");
 assert(saves>0, "progress persisted");
-console.log("PASS: handwriting 80-character cycles, separate modes and players, saved resume, first scores, uncertain recognition, review and hints.");
+
+const many = {writingStats:{p:{}}};
+const manyCharacters = [...api.writingGroups.map(g=>g.characters).join("")].slice(0,15);
+manyCharacters.forEach((c,i)=>{many.writingStats.p[c]={mistakes:15-i,help:0};});
+const seenWeak=[];
+for(let run=0;run<2;run++) {
+  const session=api.writingSession(many,"p","weak");
+  assert(session.questions.length===(run===0?10:5), "weak practice caps sessions at ten");
+  for(let i=0;i<session.questions.length;i++) {
+    seenWeak.push(session.questions[i].answer);
+    api.saveWritingAnswer(many,"p",i,true,"weak");
+  }
+  api.writingProgress(many,"p","weak").session=null;
+}
+assert(new Set(seenWeak).size===15, "all weak characters covered without starving lower counts");
+assert(api.writingWeakCharacters(many,"other").length===0, "difficulty counts belong to player");
+assert(api.writingSession({},"new","weak")===null, "empty weak mode produces no questions");
+const cumulative = {};
+const q = api.writingSession(cumulative,"p").questions[0];
+api.saveWritingHint(cumulative,"p",0);
+api.saveWritingAnswer(cumulative,"p",0,false);
+api.saveWritingAnswer(cumulative,"p",0,false);
+api.writingProgress(cumulative,"p","test").session = {questions:[q],answers:[],elapsedMs:0};
+api.saveWritingAnswer(cumulative,"p",0,false,"test");
+assert(cumulative.writingStats.p[q.answer].mistakes===2 && cumulative.writingStats.p[q.answer].help===1, "mistakes accumulate across modes but not repeated submissions");
+const legacy={writingProgress:{p:{learn:{round:1,order:["一","二"],completed:1,session:{questions:[{id:"old",answer:"一"},{id:"next",answer:"二"}],answers:[{id:"old",correct:false}],elapsedMs:0}}}}};
+assert(api.saveWritingHint(legacy,"p",1), "old sessions can store new hints");
+assert(api.saveWritingAnswer(legacy,"p",1,true) && legacy.writingProgress.p.learn.session.answers[1].assisted, "old progress resumes with new assistance metadata");
+assert(!api.writingWeakCharacters(legacy,"p").some(c=>c.character==="一"), "do not invent historical error counts");
+console.log("PASS: handwriting 80-character cycles, separate modes and players, saved resume, first scores, uncertain recognition, review, optional hints, cumulative difficulty counts and independent weak practice.");

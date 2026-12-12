@@ -2103,3 +2103,7 @@ dialog::backdrop {
   .writing-actions { gap:8px; }
   .writing-actions button { padding:12px 14px; }
 }
+
+.writing-weak-panel { margin-top:24px;padding:20px;border:2px solid var(--line);border-radius:12px; }
+.writing-weak-panel p, #writingWeakList { line-height:1.8; }
+#writingWeakButton:disabled { opacity:0.5;cursor:default; }

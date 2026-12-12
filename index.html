@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=29" />
+    <link rel="stylesheet" href="./styles.css?v=30" />
   </head>
   <body>
     <div class="app-shell">
@@ -72,12 +72,7 @@
             <button class="mode-choice-card kanji-home-choice" id="openKanjiButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">字</span>
               <strong>1年生の かん字</strong>
-              <span>よみに あう かん字を 3つから えらぼう。1かい20もん。80字を ひとまわり。</span>
-            </button>
-            <button class="mode-choice-card kanji-home-choice" id="openWritingButton" type="button">
-              <span class="mode-choice-icon" aria-hidden="true">かく</span>
-              <strong>かん字を かこう（おためし）</strong>
-              <span>おぼえる・テストを えらぼう。10もんずつ、80字を ひとまわり。</span>
+              <span>よみ・かきを えらぼう。1年生の 80字を れんしゅう。</span>
             </button>
             <button class="mode-choice-card vision-choice" id="openVisionButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">25</span>
@@ -245,12 +240,26 @@
           </section>
         </section>
 
+        <section class="screen" id="kanjiHomeScreen" aria-label="1年生の かん字">
+          <h2>よみ・かきを えらぼう</h2>
+          <div class="mode-choice-grid">
+            <button class="mode-choice-card kanji-home-choice" id="openKanjiReadingButton" type="button"><strong>よみ</strong><span>よみに あう かん字を 3つから えらぼう。20もんずつ、80字を ひとまわり。</span></button>
+            <button class="mode-choice-card kanji-home-choice" id="openWritingButton" type="button"><strong>かき</strong><span>ゆびで かん字を かこう。おぼえる・テスト・にがての れんしゅう。</span></button>
+          </div>
+        </section>
+
         <section class="screen" id="writingHomeScreen" aria-label="かん字の かきかた">
           <h2>どちらに する？</h2>
           <p>どちらも 10もんずつ、80字を ひとまわり。つづきから できるよ。</p>
           <div class="mode-choice-grid">
-            <button class="mode-choice-card kanji-home-choice" data-writing-mode="learn" type="button"><strong>おぼえる</strong><span>なかまごとに、おてほんを みながら かこう。</span></button>
+            <button class="mode-choice-card kanji-home-choice" data-writing-mode="learn" type="button"><strong>おぼえる</strong><span>なかまごとに かこう。わからない ときだけ、おてほんを みられるよ。</span></button>
             <button class="mode-choice-card kanji-home-choice" data-writing-mode="test" type="button"><strong>テスト</strong><span>いろいろな 字に ちょうせん。こたえた あとに おてほんが でるよ。</span></button>
+          </div>
+          <div class="writing-weak-panel">
+            <h3>にがてを れんしゅう</h3>
+            <p id="writingWeakSummary"></p>
+            <button class="secondary-button" id="writingWeakButton" data-writing-mode="weak" type="button" disabled>にがてな 字だけ かく</button>
+            <details class="writing-diagnostics"><summary>かん字ごとの きろく</summary><ul id="writingWeakList"></ul><p>間違いと、お手本を見た／わからない回数を、1問につき初回だけ記録します。読み取りできないものは間違いに数えません。記録はこの機能の追加以降の累計で、正解後も回数を残します。</p></details>
           </div>
           <p class="writing-note">おためしの よみとりです。はじめは 約17MBを よみこみます。</p>
         </section>
@@ -348,6 +357,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=29" type="module"></script>
+    <script src="./app.js?v=30" type="module"></script>
   </body>
 </html>

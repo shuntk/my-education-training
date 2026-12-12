@@ -2,8 +2,10 @@
 import { readFileSync } from "node:fs";
 
 const bank = readFileSync(new URL("../kanji-data.js", import.meta.url), "utf8").replaceAll("export const", "const");
+const writingDataSource = readFileSync(new URL("../handwriting-data.js", import.meta.url), "utf8").replace(/^import .*;\n/gm, "").replaceAll("export ", "");
+const writingWeakCharacters = new Function(bank + "\n" + writingDataSource + "\nreturn writingWeakCharacters;")();
 const source = readFileSync(new URL("../app.js", import.meta.url), "utf8")
-  .replace(/^import .*;\n/, "").replace("\ninit();", "\n");
+  .replace(/^import .*;\n/gm, "").replace("\ninit();", "\n");
 
 
 function assert(v,m){if(!v)throw Error(m);}
@@ -12,7 +14,7 @@ function harness(){
  const tasks=[];const nodes=new Map();
  function node(){const classes=new Set();return {children:[],_html:"",set innerHTML(v){this._html=v;this.children=[]},get innerHTML(){return this._html},value:"",textContent:"",style:{},classList:{add(c){classes.add(c)},remove(c){classes.delete(c)},contains(c){return classes.has(c)},toggle(c,v){if(v)classes.add(c);else classes.delete(c)}},append(n){this.children.push(n)},addEventListener(){},closest(){return node()},querySelector(){return node()},focus(){},blur(){}}}
  const doc={querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)},querySelectorAll(){return []},createElement:node,body:node()};
- const api=new Function("document","localStorage","performance","setTimeout","setInterval","clearInterval","clearTimeout","window",bank+"\n"+source+"\nreturn {state,els,levels,kanjiLevel,kanjiProgress,startQuiz,beginQuiz,renderQuestion,submitAnswer,submitKanjiAnswer,goNextAfterHint,startMistakeReview,finishQuiz,finishMistakeReview,makeQuestionSet,renderLesson,updateTimer,showScreen,goBack,multiplicationReading};")(doc,{getItem:()=>saved,setItem(k,v){saved=v}},{now:()=>now},(fn,ms)=>{tasks.push({fn,ms});return tasks.length},()=>1,()=>{},()=>{},{crypto:{randomUUID:()=> "id"}});
+ const api=new Function("writingWeakCharacters","document","localStorage","performance","setTimeout","setInterval","clearInterval","clearTimeout","window",bank+"\n"+source+"\nreturn {state,els,levels,kanjiLevel,kanjiProgress,startQuiz,beginQuiz,renderQuestion,submitAnswer,submitKanjiAnswer,goNextAfterHint,startMistakeReview,finishQuiz,finishMistakeReview,makeQuestionSet,renderLesson,updateTimer,showScreen,goBack,multiplicationReading};")(writingWeakCharacters,doc,{getItem:()=>saved,setItem(k,v){saved=v}},{now:()=>now},(fn,ms)=>{tasks.push({fn,ms});return tasks.length},()=>1,()=>{},()=>{},{crypto:{randomUUID:()=> "id"}});
  api.state.sound=false;
  if(!api.state.data.players.length)api.state.data={players:[{id:"p",name:"p"}],currentPlayerId:"p",records:[]};
  return {...api,flush(ms){const matches=tasks.filter(t=>t.ms===ms);for(const t of matches){tasks.splice(tasks.indexOf(t),1);t.fn();}}};
@@ -135,7 +137,7 @@ assert(api.els.feedbackText.textContent.includes("にいちが に"),"full chant
 api.goBack();assert(api.state.screen==="lesson"&&api.state.lessonGroups===4,"back to lesson without losing group position");
 api.goBack();assert(api.state.screen==="mathHome","lesson back to selection");
 api.goBack();assert(api.state.screen==="home"&&api.els.backButton.hidden,"selection back home");
-for(const screen of ["vision","reaction","sequence","flash","ranking"]) {
+for(const screen of ["kanjiHome","writingHome","vision","reaction","sequence","flash","ranking"]) {
  api.showScreen(screen);assert(!api.els.backButton.hidden,"back available on "+screen);
  api.goBack();assert(api.state.screen==="home","back from "+screen);
 }
@@ -155,5 +157,11 @@ for(let i=0;i<10;i++){api.els.answerInput.value=String(api.state.currentQuestion
 api.beginQuiz("multiply-2-3-5");api.goBack();
 assert(api.state.screen==="mathHome","new attempt cannot return to stale previous results");
 api.showScreen("home");assert(api.state.screenHistory.length===0,"home clears history");
+api.showScreen("kanjiHome");api.state.mode="kanji";api.startQuiz(api.kanjiLevel.id);
+api.goBack();assert(api.state.screen==="kanjiHome","reading returns to kanji selection");
+api.showScreen("writingHome");api.showScreen("writing");
+api.goBack();assert(api.state.screen==="writingHome","writing returns to writing modes");
+api.goBack();assert(api.state.screen==="kanjiHome","writing modes return to reading/writing selection");
+api.goBack();assert(api.state.screen==="home","kanji selection returns home");
 console.log("PASS: lessons ×1–×10, diagrams, previous answer cues, immediate corrections, final math and kanji error-only review, scores and time, duplicate answers and records, saved kanji resume and progress, furigana and page navigation.");
 
