@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=27" />
+    <link rel="stylesheet" href="./styles.css?v=29" />
   </head>
   <body>
     <div class="app-shell">
@@ -73,6 +73,11 @@
               <span class="mode-choice-icon" aria-hidden="true">字</span>
               <strong>1年生の かん字</strong>
               <span>よみに あう かん字を 3つから えらぼう。1かい20もん。80字を ひとまわり。</span>
+            </button>
+            <button class="mode-choice-card kanji-home-choice" id="openWritingButton" type="button">
+              <span class="mode-choice-icon" aria-hidden="true">かく</span>
+              <strong>かん字を かこう（おためし）</strong>
+              <span>おぼえる・テストを えらぼう。10もんずつ、80字を ひとまわり。</span>
             </button>
             <button class="mode-choice-card vision-choice" id="openVisionButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">25</span>
@@ -240,6 +245,18 @@
           </section>
         </section>
 
+        <section class="screen" id="writingHomeScreen" aria-label="かん字の かきかた">
+          <h2>どちらに する？</h2>
+          <p>どちらも 10もんずつ、80字を ひとまわり。つづきから できるよ。</p>
+          <div class="mode-choice-grid">
+            <button class="mode-choice-card kanji-home-choice" data-writing-mode="learn" type="button"><strong>おぼえる</strong><span>なかまごとに、おてほんを みながら かこう。</span></button>
+            <button class="mode-choice-card kanji-home-choice" data-writing-mode="test" type="button"><strong>テスト</strong><span>いろいろな 字に ちょうせん。こたえた あとに おてほんが でるよ。</span></button>
+          </div>
+          <p class="writing-note">おためしの よみとりです。はじめは 約17MBを よみこみます。</p>
+        </section>
+
+        <section class="screen" id="writingScreen" aria-label="かん字を かこう"><p>じゅんびちゅう…。</p></section>
+
         <section class="screen" id="lessonScreen" aria-labelledby="lessonTitle">
           <div class="section-heading"><h2 id="lessonTitle">だんを みてみよう</h2></div>
           <div class="lesson-board">
@@ -331,6 +348,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=27" type="module"></script>
+    <script src="./app.js?v=29" type="module"></script>
   </body>
 </html>

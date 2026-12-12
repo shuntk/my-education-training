@@ -1,0 +1,27 @@
+[
+  {
+    "path": "models/dakanji/char-classifier.onnx",
+    "bytes": 2230001,
+    "sha256": "2c8d334e1541720dd1f8603a9dc3ecd270842756c99fbe24ce2de3e925e1f4a7"
+  },
+  {
+    "path": "models/dakanji/labels.json",
+    "bytes": 45549,
+    "sha256": "d035bbc8be72bb4a57001999537d57fadf067d35577745bd71f275e435e42b30"
+  },
+  {
+    "path": "vendor/onnxruntime/ort.wasm.min.mjs",
+    "bytes": 53725,
+    "sha256": "c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234"
+  },
+  {
+    "path": "vendor/onnxruntime/ort-wasm-simd-threaded.mjs",
+    "bytes": 24738,
+    "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+  },
+  {
+    "path": "vendor/onnxruntime/ort-wasm-simd-threaded.wasm",
+    "bytes": 14848852,
+    "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+  }
+]
