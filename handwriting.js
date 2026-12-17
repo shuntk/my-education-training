@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=32";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting } from "./handwriting-model.js?v=32";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=33";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting } from "./handwriting-model.js?v=33";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
@@ -122,9 +122,12 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     el.Counter.textContent = `${phase === "review" ? "ふくしゅう " : ""}${index + 1} / ${questions.length}`;
     el.Title.textContent = mode === "weak" ? "にがてを れんしゅう" : mode.endsWith("learn") ? "おぼえる" : "テスト";
     el.Group.textContent = question().group;
+    el.Group.hidden = isKatakana();
     el.Canvas.setAttribute?.("aria-label", isKatakana() ? "ここに カタカナを かいてね" : "ここに かん字を かいてね");
     const [before, after] = question().sentence.split("{}");
-    el.Sentence.innerHTML = `${before}<ruby>□<rt>${question().reading}</rt></ruby>${after}`;
+    el.Sentence.innerHTML = isKatakana()
+      ? `<span class="writing-katakana-prompt">${question().reading}</span><span class="writing-katakana-instruction">を カタカナで かこう。</span>`
+      : `${before}<ruby>□<rt>${question().reading}</rt></ruby>${after}`;
     el.Exercise.hidden = false; el.Result.hidden = true; el.Later.hidden = phase === "review";
     buttons(); resumeClock(); clock();
   }

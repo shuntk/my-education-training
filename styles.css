@@ -2107,3 +2107,6 @@ dialog::backdrop {
 .writing-weak-panel { margin-top:24px;padding:20px;border:2px solid var(--line);border-radius:12px; }
 .writing-weak-panel p, #writingWeakList { line-height:1.8; }
 #writingWeakButton:disabled { opacity:0.5;cursor:default; }
+
+.writing-katakana-prompt { display:block;font-size:clamp(64px,14vw,88px);font-weight:700;line-height:1.3; }
+.writing-katakana-instruction { display:block;font-size:clamp(18px,4vw,24px);line-height:1.6; }
