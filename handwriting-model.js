@@ -48,7 +48,7 @@ export async function recognizeHandwriting(canvas) {
   return { candidates, elapsedMs: performance.now() - started };
 }
 
-const lookalikes = { "二": ["ニ"], "力": ["カ"], "夕": ["タ"], "口": ["ロ"], "一": ["ー"] };
+const lookalikes = { "二": ["ニ"], "力": ["カ"], "夕": ["タ"], "口": ["ロ"], "一": ["ー"], "ニ": ["二"], "カ": ["力"], "タ": ["夕"], "ロ": ["口"], "ヘ": ["へ"] };
 // Trial thresholds, not calibrated probabilities or a penmanship assessment.
 export function judgeHandwriting(candidates, expected) {
   if (!candidates?.length) return "uncertain";

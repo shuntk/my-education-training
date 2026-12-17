@@ -1,5 +1,5 @@
-import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=31";
-import { writingWeakCharacters } from "./handwriting-data.js?v=31";
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=32";
+import { writingWeakCharacters } from "./handwriting-data.js?v=32";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -175,6 +175,7 @@ const screens = {
   kanjiHome: document.querySelector("#kanjiHomeScreen"),
   mathHome: document.querySelector("#mathHomeScreen"),
   lesson: document.querySelector("#lessonScreen"),
+  katakanaHome: document.querySelector("#katakanaHomeScreen"),
   writingHome: document.querySelector("#writingHomeScreen"),
   writing: document.querySelector("#writingScreen"),
   vision: document.querySelector("#visionScreen"),
@@ -325,6 +326,7 @@ function wireEvents() {
     state.mode = "kanji";
     startQuiz(kanjiLevel.id);
   });
+  document.querySelector("#openKatakanaButton").addEventListener("click", () => showScreen("katakanaHome"));
   els.openWritingButton.addEventListener("click", () => showScreen("writingHome"));
   document.querySelectorAll("[data-writing-mode]").forEach((button) => {
     button.addEventListener("click", () => openHandwriting(button.dataset.writingMode));
@@ -515,10 +517,16 @@ function renderWritingHome() {
 }
 
 async function openHandwriting(mode) {
+  state.writingSubject = mode.startsWith("katakana-") ? "カタカナ" : "1年生の かん字";
   showScreen("writing");
+  if (mode.startsWith("katakana-")) {
+    screens.writing.setAttribute("aria-label", "カタカナを かこう");
+  } else {
+    screens.writing.setAttribute("aria-label", "かん字を かこう");
+  }
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=31").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=32").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({
@@ -549,6 +557,12 @@ function renderRankingOptions() {
     const option = document.createElement("option");
     option.value = `kanji-handwriting-${mode}-grade-one-10:writing`;
     option.textContent = `かん字を かこう・${label}・10もん`;
+    els.rankingLevelSelect.append(option);
+  }
+  for (const [mode, label] of [["learn", "おぼえる"], ["test", "テスト"]]) {
+    const option = document.createElement("option");
+    option.value = `katakana-handwriting-${mode}-46-10:writing`;
+    option.textContent = `カタカナを かこう・${label}・10もん（さいごは6もん）`;
     els.rankingLevelSelect.append(option);
   }
   const legacyKanjiOption = document.createElement("option");
@@ -2363,8 +2377,9 @@ function showScreen(name, { remember = true } = {}) {
     kanjiHome: ["1年生の かん字", "よみ・かき"],
     mathHome: ["1・2年生のさんすう", "さんすう10もんチャレンジ"],
     lesson: ["かけ算の れんしゅう", "まとまりで かんがえよう"],
+    katakanaHome: ["カタカナ", "カタカナを かこう"],
     writingHome: ["1年生の かん字", "かん字を かこう（おためし）"],
-    writing: ["1年生の かん字", "かん字を かこう"],
+    writing: [state.writingSubject || "1年生の かん字", state.writingSubject === "カタカナ" ? "カタカナを かこう" : "かん字を かこう"],
     vision: ["数字タップ", "1から25チャレンジ"],
     reaction: ["反射タップ", "光ったマスをタップ"],
     sequence: ["順番記憶", "光った順番を覚える"],

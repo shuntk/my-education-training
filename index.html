@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=31" />
+    <link rel="stylesheet" href="./styles.css?v=32" />
   </head>
   <body>
     <div class="app-shell">
@@ -73,6 +73,11 @@
               <span class="mode-choice-icon" aria-hidden="true">字</span>
               <strong>1年生の かん字</strong>
               <span>よみ・かきを えらぼう。1年生の 80字を れんしゅう。</span>
+            </button>
+            <button class="mode-choice-card kanji-home-choice" id="openKatakanaButton" type="button">
+              <span class="mode-choice-icon" aria-hidden="true">ア</span>
+              <strong>カタカナの かき</strong>
+              <span>46字を ゆびで かこう。おぼえる・テストを えらべるよ。</span>
             </button>
             <button class="mode-choice-card vision-choice" id="openVisionButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">25</span>
@@ -265,6 +270,16 @@
           <p class="writing-note">おためしの よみとりです。はじめは 約17MBを よみこみます。</p>
         </section>
 
+        <section class="screen" id="katakanaHomeScreen" aria-label="カタカナの かきかた">
+          <h2>カタカナを かこう</h2>
+          <p>ひらがなを みて、カタカナで かこう。1かい10もん、5かいで46字を ひとまわり（さいごは6もん）。</p>
+          <div class="mode-choice-grid">
+            <button class="mode-choice-card kanji-home-choice" data-writing-mode="katakana-learn" type="button"><strong>おぼえる</strong><span>アぎょうから じゅんばんに。わからない ときは おてほんを みよう。</span></button>
+            <button class="mode-choice-card kanji-home-choice" data-writing-mode="katakana-test" type="button"><strong>テスト</strong><span>46字を まぜて しゅつだい。こたえた あとに おてほんが でるよ。</span></button>
+          </div>
+          <p class="writing-note">おためしの よみとりです。はじめは 約17MBを よみこみます。</p>
+        </section>
+
         <section class="screen" id="writingScreen" aria-label="かん字を かこう"><p>じゅんびちゅう…。</p></section>
 
         <section class="screen" id="lessonScreen" aria-labelledby="lessonTitle">
@@ -358,6 +373,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=31" type="module"></script>
+    <script src="./app.js?v=32" type="module"></script>
   </body>
 </html>

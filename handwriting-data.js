@@ -1,6 +1,19 @@
-import { kanjiQuestions } from "./kanji-data.js?v=31";
+import { kanjiQuestions } from "./kanji-data.js?v=32";
 
-export const writingLevelId = (mode) => `kanji-handwriting-${mode}-grade-one-10`;
+export const writingLevelId = (mode) => mode.startsWith("katakana-")
+  ? `katakana-handwriting-${mode.slice(9)}-46-10` : `kanji-handwriting-${mode}-grade-one-10`;
+export const katakanaGroups = [
+  { name: "アぎょう", characters: "アイウエオ" },
+  { name: "カぎょう", characters: "カキクケコ" },
+  { name: "サぎょう", characters: "サシスセソ" },
+  { name: "タぎょう", characters: "タチツテト" },
+  { name: "ナぎょう", characters: "ナニヌネノ" },
+  { name: "ハぎょう", characters: "ハヒフヘホ" },
+  { name: "マぎょう", characters: "マミムメモ" },
+  { name: "ヤぎょう", characters: "ヤユヨ" },
+  { name: "ラぎょう", characters: "ラリルレロ" },
+  { name: "ワぎょう・ン", characters: "ワヲン" },
+];
 export const writingGroups = [
   { name: "かず", characters: "一二三四五六七八九十百千円" },
   { name: "からだ・ひと", characters: "人子男女目耳口手足力" },
@@ -36,7 +49,7 @@ function characterStats(data, playerId, character) {
 }
 
 export function writingProgress(data, playerId, mode = "learn") {
-  if (!["learn", "test", "weak"].includes(mode)) throw new Error("Unknown writing mode");
+  if (!["learn", "test", "weak", "katakana-learn", "katakana-test"].includes(mode)) throw new Error("Unknown writing mode");
   data.writingProgress ||= {};
   const player = data.writingProgress[playerId] ||= {};
   return player[mode] ||= { round: 0, order: [], completed: 0, session: null };
@@ -55,6 +68,8 @@ function readingVariants(character) {
 
 export function writingSession(data, playerId, mode = "learn") {
   const progress = writingProgress(data, playerId, mode);
+  const katakana = mode.startsWith("katakana-");
+  const groupsForMode = katakana ? katakanaGroups : writingGroups;
   if (progress.session) return progress.session;
   // Finish any saved old session, then rebuild its next weak-practice pass using distinct readings.
   if (mode === "weak" && progress.questionVersion !== 2) {
@@ -74,9 +89,9 @@ export function writingSession(data, playerId, mode = "learn") {
       progress.questionVersion = 2;
       if (!progress.order.length) return null;
     } else {
-      const groups = progress.round === 0 ? writingGroups : shuffle(writingGroups);
+      const groups = progress.round === 0 ? groupsForMode : shuffle(groupsForMode);
       const grouped = groups.flatMap((group) => progress.round === 0 ? [...group.characters] : shuffle([...group.characters]));
-      progress.order = mode === "test" ? shuffle(grouped) : grouped;
+      progress.order = mode.endsWith("test") ? shuffle(grouped) : grouped;
     }
     progress.completed = 0;
     progress.round += 1;
@@ -85,7 +100,12 @@ export function writingSession(data, playerId, mode = "learn") {
   // Keep a character's two questions in the same session; a batch may therefore contain nine questions.
   if (mode === "weak" && end < progress.order.length && progress.order[end - 1] === progress.order[end]) end -= 1;
   const questions = progress.order.slice(progress.completed, end).map((character, index) => {
-    const group = writingGroups.find((item) => item.characters.includes(character));
+    const group = groupsForMode.find((item) => item.characters.includes(character));
+    if (katakana) return {
+      id: `katakana-${character}`, answer: character,
+      reading: String.fromCharCode(character.charCodeAt(0) - 0x60),
+      sentence: "{} を カタカナで かこう。", group: group.name,
+    };
     const variants = readingVariants(character);
     const selected = mode === "weak"
       ? variants.find((q) => q.id === progress.questionIds[progress.completed + index])

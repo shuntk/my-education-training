@@ -192,3 +192,29 @@ assert(api.saveWritingHint(legacy,"p",1), "old sessions can store new hints");
 assert(api.saveWritingAnswer(legacy,"p",1,true) && legacy.writingProgress.p.learn.session.answers[1].assisted, "old progress resumes with new assistance metadata");
 assert(!api.writingWeakCharacters(legacy,"p").some(c=>c.character==="一"), "do not invent historical error counts");
 console.log("PASS: handwriting 80-character cycles, separate modes and players, saved resume, first scores, uncertain recognition, review, optional hints, cumulative difficulty counts and independent weak practice.");
+
+// Katakana shares the writing flow but keeps independent progress and rankings.
+const labels = JSON.parse(read("models/dakanji/labels.json"));
+for (const mode of ["katakana-learn", "katakana-test"]) {
+  const kanaData = {};
+  const seen = [];
+  for (let run = 0; run < 5; run++) {
+    const session = api.writingSession(kanaData, "kana", mode);
+    assert(session.questions.length === (run === 4 ? 6 : 10), "katakana final batch has six questions");
+    for (const [index, q] of session.questions.entries()) {
+      assert(labels.includes(q.answer), "recognizer supports every katakana");
+      assert(q.reading === String.fromCharCode(q.answer.charCodeAt(0) - 0x60), "hiragana prompt");
+      seen.push(q.answer);
+      api.saveWritingAnswer(kanaData, "kana", index, true, mode);
+    }
+    assert(api.writingSession(JSON.parse(JSON.stringify(kanaData)), "kana", mode).answers.length === session.questions.length, "katakana resumes saved answers");
+    api.writingProgress(kanaData, "kana", mode).session = null;
+  }
+  assert(new Set(seen).size === 46, "all 46 katakana without repeats");
+  assert(api.writingProgress(kanaData, "kana", "learn").completed === 0, "kanji progress stays separate");
+  if (mode === "katakana-learn") assert(seen.join("") === "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン", "katakana learn order");
+}
+for (const [kana, kanji] of [["カ", "力"], ["ニ", "二"], ["タ", "夕"], ["ロ", "口"]]) {
+  assert(api.judgeHandwriting([{character:kanji, score:0.9}], kana) === "correct", "identical katakana glyphs accepted");
+}
+console.log("PASS: katakana coverage, prompts, saved resume, separate progress and lookalike grading.");
