@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=35";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=35";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=36";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=36";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
@@ -21,6 +21,8 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
   let mode = "learn", player, session, questions = [], index = 0, phase = "main", strokes = [], pointer = null;
   let ready = false, busy = false, token = 0, timer = null, startedAt = 0, elapsedMs = 0, finalStats = null;
   const isKatakana = () => mode.startsWith("katakana-");
+  const isWeak = () => mode.endsWith("weak");
+  const weakCharacters = () => writingWeakCharacters(getData(), player.id, isKatakana() ? "katakana" : "kanji");
   const characterCount = () => isKatakana() ? 46 : 80;
   const question = () => questions[index];
   const progress = () => writingProgress(getData(), player.id, mode);
@@ -101,7 +103,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
 
   function updateProgress() {
     const p = progress();
-    el.Progress.textContent = mode === "weak"
+    el.Progress.textContent = isWeak()
       ? `${player.name} / にがての ふくしゅう・${p.completed} / ${p.order.length}もん`
       : `${player.name} / ${p.round}しゅうめ・${p.completed} / ${characterCount()}字`;
   }
@@ -120,7 +122,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     el.Diagnostics.textContent = "まだ よみとっていません。";
     updateProgress(); updateHistory();
     el.Counter.textContent = `${phase === "review" ? "ふくしゅう " : ""}${index + 1} / ${questions.length}`;
-    el.Title.textContent = mode === "weak" ? "にがてを れんしゅう" : mode.endsWith("learn") ? "おぼえる" : "テスト";
+    el.Title.textContent = isWeak() ? "にがてを れんしゅう" : mode.endsWith("learn") ? "おぼえる" : "テスト";
     el.Group.textContent = question().group;
     el.Group.hidden = isKatakana();
     el.Canvas.setAttribute?.("aria-label", isKatakana() ? "ここに カタカナを かいてね" : "ここに かん字を かいてね");
@@ -180,15 +182,15 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     el.Exercise.hidden = true; el.Result.hidden = false; el.Counter.textContent = "おしまい";
     updateProgress();
     const p = progress();
-    const continuation = mode === "weak" ? "つづきの ふくしゅう" : "つづきの 10もん";
-    el.Result.innerHTML = `<div class="result-header"><h2>よく がんばったね！</h2><p>${finalStats.score} / ${finalStats.total} せいかい・${finalStats.seconds}びょう</p><p>おてほん・わからない：${finalStats.assisted}もん</p><p>${mode === "weak" ? "にがてな 字を れんしゅうしたね。" : p.completed === characterCount() ? `${characterCount()}字 ひとまわり！` : "つづきも また やってみよう。"}</p></div>
+    const continuation = isWeak() ? "つづきの ふくしゅう" : "つづきの 10もん";
+    el.Result.innerHTML = `<div class="result-header"><h2>よく がんばったね！</h2><p>${finalStats.score} / ${finalStats.total} せいかい・${finalStats.seconds}びょう</p><p>おてほん・わからない：${finalStats.assisted}もん</p><p>${isWeak() ? "にがてな 字を れんしゅうしたね。" : p.completed === characterCount() ? `${characterCount()}字 ひとまわり！` : "つづきも また やってみよう。"}</p></div>
       <div class="writing-actions"><button class="primary-button" id="writingAgain" type="button">${continuation}</button>
       ${finalStats.mistakes.length ? `<button class="secondary-button" id="writingReview" type="button">わからない・まちがいを やりなおす（${finalStats.mistakes.length}もん）</button>` : ""}
-      ${!isKatakana() && writingWeakCharacters(getData(), player.id).length ? '<button class="secondary-button" id="writingWeak" type="button">にがてを れんしゅう</button>' : ""}
-      ${mode !== "weak" ? '<button class="secondary-button" id="writingRanks" type="button">ランキング</button>' : ""}</div>`;
+      ${weakCharacters().length ? '<button class="secondary-button" id="writingWeak" type="button">にがてを れんしゅう</button>' : ""}
+      ${!isWeak() ? '<button class="secondary-button" id="writingRanks" type="button">ランキング</button>' : ""}</div>`;
     el.Result.querySelector("#writingAgain").addEventListener("click", () => start(mode));
     el.Result.querySelector("#writingRanks")?.addEventListener("click", () => onRanking(writingLevelId(mode)));
-    el.Result.querySelector("#writingWeak")?.addEventListener("click", () => start("weak"));
+    el.Result.querySelector("#writingWeak")?.addEventListener("click", () => start(isKatakana() ? "katakana-weak" : "weak"));
     el.Result.querySelector("#writingReview")?.addEventListener("click", () => {
       phase = "review"; questions = finalStats.mistakes; index = 0; elapsedMs = 0; render();
     });
@@ -204,7 +206,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
       mistakes: session.questions.filter((q, i) => !answers[i]?.correct || answers[i]?.assisted),
     };
     const data = getData(), p = progress();
-    if (mode !== "weak") {
+    if (!isWeak()) {
       const id = `writing-${mode}-${player.id}-${p.round}-${p.completed}`;
       if (!data.records.some((record) => record.id === id)) data.records.push({
         id, playerId: player.id, playerName: player.name, levelId: writingLevelId(mode), mode: "writing",
@@ -224,7 +226,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     if (!session) {
       phase = "result";
       updateProgress();
-      el.Loading.textContent = "にがてな 字は まだ ないよ。おぼえる・テストに ちょうせんしよう。";
+      el.Loading.textContent = isKatakana() ? "まちがえた 字は まだ ないよ。おぼえる・テストに ちょうせんしよう。" : "にがてな 字は まだ ないよ。おぼえる・テストに ちょうせんしよう。";
       return;
     }
     questions = session.questions; index = session.answers.length; elapsedMs = session.elapsedMs;
