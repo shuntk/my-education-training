@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=36";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=36";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=37";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=37";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
@@ -152,7 +152,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
         : "字を うまく よみとれませんでした。";
       const verdict = judgeHandwriting(result?.candidates, question().answer);
       if (verdict === "uncertain") {
-        el.Feedback.textContent = "うまく よみとれなかったよ。おおきく かきなおしてみてね。";
+        el.Feedback.textContent = "うまく よみとれなかったよ。まちがいには かぞえないよ。おおきく かきなおしてみてね。";
       } else {
         remember(verdict === "correct");
         el.Feedback.textContent = verdict === "correct" ? "せいかい！ よく かけたね。" : "おてほんを みて、もういちど かいてみよう。";
