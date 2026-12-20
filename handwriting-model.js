@@ -50,7 +50,7 @@ export async function recognizeHandwriting(canvas) {
 
 const lookalikes = { "二": ["ニ"], "力": ["カ"], "夕": ["タ"], "口": ["ロ"], "一": ["ー"], "ニ": ["二"], "カ": ["力"], "タ": ["夕"], "ロ": ["口"], "ヘ": ["へ"] };
 const katakanaCharacters = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン";
-const kanaEquivalents = { "二": "ニ", "力": "カ", "夕": "タ", "口": "ロ", "へ": "ヘ" };
+const kanaEquivalents = { "二": "ニ", "力": "カ", "夕": "タ", "口": "ロ", "へ": "ヘ", "厶": "ム" };
 export function katakanaCandidates(candidates = []) {
   const scores = new Map();
   for (const candidate of candidates || []) {
@@ -77,10 +77,11 @@ export function judgeHandwriting(candidates, expected) {
     if (!first || first.score < 0.08) return "uncertain";
     const clear = first.share >= 0.5 && first.score >= (second?.score || 0) * 1.4;
     if (first.character === expected && clear) return "correct";
-    // The open side of コ is often closed by the recognizer (ロ/口).
-    // Treat this pair as ambiguous rather than recording a false mistake.
+    // Reported recognizer confusions stay ungraded; these are not equivalent letters.
     if ((expected === "コ" && first.character === "ロ")
-      || (expected === "ロ" && first.character === "コ")) return "uncertain";
+      || (expected === "ロ" && first.character === "コ")
+      || (expected === "フ" && first.character === "ワ")
+      || (expected === "ワ" && first.character === "フ")) return "uncertain";
     const targetScore = kana.find((candidate) => candidate.character === expected)?.score || 0;
     if (first.character !== expected && first.score >= 0.18 && first.share >= 0.6
       && targetScore < first.score * 0.4) return "incorrect";

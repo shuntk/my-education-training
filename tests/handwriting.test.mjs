@@ -284,3 +284,23 @@ draw(); response = [{character:"コ",score:0.9}]; await click("Check");
 assert(koSession.answers.length === 1 && koSession.answers[0].correct, "correct rewrite counts as first answer");
 assert(!data.writingStats?.child?.コ?.mistakes, "recognizer confusion never increments ko mistakes");
 console.log("PASS: ko/ro ambiguity and uncounted uncertain controller attempts followed by a correct rewrite.");
+
+for (const [expected, recognized] of [["フ", "ワ"], ["ワ", "フ"]]) {
+  assert(api.judgeHandwriting([{character:recognized,score:0.95},{character:expected,score:0.01}], expected) === "uncertain", "fu/wa confusion stays ungraded, not accepted as correct");
+}
+assert(api.judgeHandwriting([{character:"厶",score:0.7},{character:"ム",score:0.1}], "ム") === "correct", "identical kanji component is merged into mu");
+assert(api.katakanaCandidates([{character:"厶",score:0.4},{character:"ム",score:0.3}])[0].character === "ム", "mu diagnostics display kana");
+assert(api.judgeHandwriting([{character:"ム",score:0.2},{character:"マ",score:0.19}], "ム") === "uncertain", "ambiguous mu stays ungraded");
+assert(api.judgeHandwriting([{character:"フ",score:0.9},{character:"ワ",score:0.05}], "フ") === "correct", "clear fu still accepted");
+const fuSession = api.writingSession(data, "child", "katakana-test");
+fuSession.questions = [{id:"katakana-フ",answer:"フ",reading:"ふ",sentence:"{} を カタカナで かこう。",group:"ハぎょう"}];
+fuSession.answers = [];
+await game.start("katakana-test");
+const beforeFu = JSON.stringify(data);
+for (let attempt = 0; attempt < 2; attempt++) {
+  draw(); response = [{character:"ワ",score:0.95},{character:"フ",score:0.01}]; await click("Check");
+  assert(JSON.stringify(data) === beforeFu && el("Next").hidden, "fu misread as wa does not change saved stats or advance");
+}
+draw(); response = [{character:"フ",score:0.9}]; await click("Check");
+assert(fuSession.answers.length === 1 && fuSession.answers[0].correct, "fu rewrite is first scored answer");
+console.log("PASS: fu/wa ambiguity, mu glyph equivalence and uncounted failed recognition attempts.");
