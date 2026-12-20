@@ -6,7 +6,7 @@ const dataSource = read("handwriting-data.js").replace(/^import .*;\n/, "").repl
 const gradingSource = read("handwriting-model.js").slice(read("handwriting-model.js").indexOf("const lookalikes")).replaceAll("export ", "");
 const controllerSource = read("handwriting.js").replace(/^import .*;\n/gm, "").replace("export ", "");
 function assert(value, message) { if (!value) throw new Error(message); }
-const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {kanjiQuestions, gradeOneKanji, writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting, katakanaCandidates};")();
+const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {kanjiQuestions, gradeOneKanji, writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting, katakanaCandidates, acceptWritingAnswer};")();
 let data = {};
 for (const mode of ["learn", "test"]) {
   const seen = [];
@@ -304,3 +304,25 @@ for (let attempt = 0; attempt < 2; attempt++) {
 draw(); response = [{character:"フ",score:0.9}]; await click("Check");
 assert(fuSession.answers.length === 1 && fuSession.answers[0].correct, "fu rewrite is first scored answer");
 console.log("PASS: fu/wa ambiguity, mu glyph equivalence and uncounted failed recognition attempts.");
+
+const manualData = {writingStats:{p:{ア:{mistakes:4,help:0}}}};
+api.writingSession(manualData,"p","katakana-learn");
+api.saveWritingAnswer(manualData,"p",0,false,"katakana-learn");
+assert(manualData.writingStats.p.ア.mistakes === 5, "initial mistaken grading counted");
+assert(api.acceptWritingAnswer(manualData,"p",0,"katakana-learn"), "parent can override current mistake");
+assert(manualData.writingStats.p.ア.mistakes === 4, "override removes only this attempt's mistake");
+api.acceptWritingAnswer(manualData,"p",0,"katakana-learn");
+assert(manualData.writingStats.p.ア.mistakes === 4, "repeat override does not remove earlier mistakes");
+assert(api.writingProgress(manualData,"p","katakana-learn").completed === 1, "override does not double advance");
+assert(api.acceptWritingAnswer(manualData,"p",1,"katakana-learn"), "ungraded attempt can be accepted");
+assert(api.writingProgress(manualData,"p","katakana-learn").session.answers[1].manual, "parent override recorded");
+api.writingProgress(data,"child","katakana-learn").session = null;
+await game.start("katakana-learn");
+assert(!el("ParentOverride").hidden, "parent override visible for kana");
+const manualSession = api.writingProgress(data,"child","katakana-learn").session;
+const manualIndex = manualSession.answers.length;
+draw(); click("Accept");
+assert(manualSession.answers[manualIndex].correct && manualSession.answers[manualIndex].manual, "controller accepts and advances");
+await game.start("learn");
+assert(el("ParentOverride").hidden, "kana override hidden for kanji");
+console.log("PASS: parent correction, preserved older mistakes, first-attempt scoring and manual next action.");

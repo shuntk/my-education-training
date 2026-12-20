@@ -1,4 +1,4 @@
-import { kanjiQuestions } from "./kanji-data.js?v=38";
+import { kanjiQuestions } from "./kanji-data.js?v=39";
 
 export const writingLevelId = (mode) => mode.startsWith("katakana-")
   ? `katakana-handwriting-${mode.slice(9)}-46-10` : `kanji-handwriting-${mode}-grade-one-10`;
@@ -139,5 +139,24 @@ export function saveWritingAnswer(data, playerId, index, correct, mode = "learn"
   session.answers.push({ id: session.questions[index].id, correct, assisted, deferred });
   if (!correct && !deferred) characterStats(data, playerId, session.questions[index].answer).mistakes += 1;
   progress.completed += 1;
+  return true;
+}
+
+// Correct only the current first attempt; retain earlier mistakes and hint history.
+export function acceptWritingAnswer(data, playerId, index, mode) {
+  if (!mode.startsWith("katakana-")) return false;
+  const session = writingProgress(data, playerId, mode).session;
+  if (!session || index < 0 || index >= session.questions.length) return false;
+  if (index === session.answers.length) {
+    saveWritingAnswer(data, playerId, index, true, mode);
+  } else if (index === session.answers.length - 1) {
+    const answer = session.answers[index];
+    if (!answer.correct && !answer.deferred) {
+      const stats = characterStats(data, playerId, session.questions[index].answer);
+      stats.mistakes = Math.max(0, stats.mistakes - 1);
+    }
+    answer.correct = true;
+  } else return false;
+  session.answers[index].manual = true;
   return true;
 }
