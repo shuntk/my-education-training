@@ -261,3 +261,26 @@ assert(api.writingSession(kanaWeakData, "child", "katakana-weak").questions.leng
 assert(api.writingProgress(kanaWeakData, "child", "katakana-learn").completed === 0
   && api.writingProgress(kanaWeakData, "child", "katakana-test").completed === 0, "kana weak leaves normal cycles unchanged");
 console.log("PASS: kana mistake-only practice, ranking by mistakes, batches, saved resume and separate progress.");
+
+for (const [expected, recognized] of [["コ", "ロ"], ["コ", "口"], ["ロ", "コ"]]) {
+  assert(api.judgeHandwriting([{character:recognized, score:0.95}, {character:expected, score:0.01}], expected) === "uncertain", "ko/ro confusion is never recorded as a mistake");
+}
+assert(api.judgeHandwriting([{character:"コ", score:0.8}, {character:"ロ", score:0.1}], "コ") === "correct", "clear ko is still accepted");
+// Exercise the real controller path, including persistent first-attempt counts.
+active = true;
+const koSession = api.writingSession(data, "child", "katakana-learn");
+koSession.questions = [{id:"katakana-コ",answer:"コ",reading:"こ",sentence:"{} を カタカナで かこう。",group:"カぎょう"}];
+koSession.answers = [];
+await game.start("katakana-learn");
+const beforeUncertainKo = JSON.stringify(data);
+for (const recognized of ["ロ", "口"]) {
+  draw(); response = [{character:recognized,score:0.95},{character:"コ",score:0.01}];
+  await click("Check");
+  assert(JSON.stringify(data) === beforeUncertainKo, "unreadable ko leaves stats, answers, score and progress untouched");
+  assert(el("Feedback").textContent.includes("まちがいには かぞえない"), "explain uncertain attempt is uncounted");
+  assert(el("Next").hidden, "uncertain ko stays on the same question");
+}
+draw(); response = [{character:"コ",score:0.9}]; await click("Check");
+assert(koSession.answers.length === 1 && koSession.answers[0].correct, "correct rewrite counts as first answer");
+assert(!data.writingStats?.child?.コ?.mistakes, "recognizer confusion never increments ko mistakes");
+console.log("PASS: ko/ro ambiguity and uncounted uncertain controller attempts followed by a correct rewrite.");

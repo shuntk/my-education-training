@@ -1,5 +1,5 @@
-import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=36";
-import { writingWeakCharacters } from "./handwriting-data.js?v=36";
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=37";
+import { writingWeakCharacters } from "./handwriting-data.js?v=37";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -534,7 +534,7 @@ async function openHandwriting(mode) {
   }
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=36").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=37").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({

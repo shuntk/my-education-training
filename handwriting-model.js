@@ -77,6 +77,10 @@ export function judgeHandwriting(candidates, expected) {
     if (!first || first.score < 0.08) return "uncertain";
     const clear = first.share >= 0.5 && first.score >= (second?.score || 0) * 1.4;
     if (first.character === expected && clear) return "correct";
+    // The open side of コ is often closed by the recognizer (ロ/口).
+    // Treat this pair as ambiguous rather than recording a false mistake.
+    if ((expected === "コ" && first.character === "ロ")
+      || (expected === "ロ" && first.character === "コ")) return "uncertain";
     const targetScore = kana.find((candidate) => candidate.character === expected)?.score || 0;
     if (first.character !== expected && first.score >= 0.18 && first.share >= 0.6
       && targetScore < first.score * 0.4) return "incorrect";
