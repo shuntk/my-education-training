@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const bank = read("kanji-data.js").replaceAll("export const", "const");
 const dataSource = read("handwriting-data.js").replace(/^import .*;\n/, "").replaceAll("export ", "");
-const gradingSource = read("handwriting-model.js").slice(read("handwriting-model.js").indexOf("const lookalikes")).replace("export ", "");
+const gradingSource = read("handwriting-model.js").slice(read("handwriting-model.js").indexOf("const lookalikes")).replaceAll("export ", "");
 const controllerSource = read("handwriting.js").replace(/^import .*;\n/gm, "").replace("export ", "");
 function assert(value, message) { if (!value) throw new Error(message); }
-const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {kanjiQuestions, gradeOneKanji, writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting};")();
+const api = new Function(bank + "\n" + dataSource + "\n" + gradingSource + "\nreturn {kanjiQuestions, gradeOneKanji, writingGroups, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, judgeHandwriting, katakanaCandidates};")();
 let data = {};
 for (const mode of ["learn", "test"]) {
   const seen = [];
@@ -218,3 +218,28 @@ for (const [kana, kanji] of [["カ", "力"], ["ニ", "二"], ["タ", "夕"], ["�
   assert(api.judgeHandwriting([{character:kanji, score:0.9}], kana) === "correct", "identical katakana glyphs accepted");
 }
 console.log("PASS: katakana coverage, prompts, saved resume, separate progress and lookalike grading.");
+
+for (const [candidates, expected, verdict] of [
+  [[{character:"ア", score:0.25}], "ア", "correct"],
+  [[{character:"亜", score:0.3}, {character:"ア", score:0.2}], "ア", "correct"],
+  [[{character:"二", score:0.22}], "ニ", "correct"],
+  [[{character:"ツ", score:0.3}, {character:"シ", score:0.2}], "シ", "uncertain"],
+  [[{character:"ソ", score:0.85}, {character:"ン", score:0.02}], "ン", "incorrect"],
+  [[{character:"ア", score:0.03}], "ア", "uncertain"],
+  [[{character:"亜", score:0.7}, {character:"ア", score:0.13}], "ア", "correct"],
+  [[{character:"亜", score:0.2}, {character:"阿", score:0.19}, {character:"安", score:0.18}, {character:"ア", score:0.17}], "ア", "correct"],
+  [[{character:"一", score:0.25}], "一", "uncertain"],
+]) assert(api.judgeHandwriting(candidates, expected) === verdict, "kana tolerance with score and competing-kana guards");
+console.log("PASS: forgiving katakana grading, competing kana, noise and unchanged kanji thresholds.");
+
+const kanaCandidates = api.katakanaCandidates([
+  {character:"力", score:0.2}, {character:"カ", score:0.15},
+  {character:"二", score:0.1}, {character:"ニ", score:0.1},
+  {character:"亜", score:0.4}, {character:"ガ", score:0.01},
+]);
+assert(kanaCandidates.length === 2 && kanaCandidates[0].character === "カ", "only basic kana, aliases merged");
+assert(Math.abs(kanaCandidates[0].score - 0.35) < 1e-9, "combine identical glyph scores");
+assert(api.judgeHandwriting([{character:"力", score:0.09}, {character:"カ", score:0.07}, {character:"ナ", score:0.03}], "カ") === "correct", "combined evidence is graded");
+assert(api.judgeHandwriting([{character:"亜", score:0.99}, {character:"ア", score:0.001}], "ア") === "uncertain", "tiny filtered score never becomes correct");
+assert(api.judgeHandwriting([{character:"シ", score:0.2}, {character:"ツ", score:0.19}], "シ") === "uncertain", "near-tied kana stay uncertain");
+console.log("PASS: kana-only candidates, merged aliases, low-evidence and ambiguous-input guards.");

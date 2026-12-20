@@ -1,13 +1,13 @@
-const CACHE_NAME = "learning-training-v33";
+const CACHE_NAME = "learning-training-v35";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=33",
-  "./app.js?v=33",
-  "./kanji-data.js?v=33",
-  "./handwriting.js?v=33",
-  "./handwriting-data.js?v=33",
-  "./handwriting-model.js?v=33",
+  "./styles.css?v=35",
+  "./app.js?v=35",
+  "./kanji-data.js?v=35",
+  "./handwriting.js?v=35",
+  "./handwriting-data.js?v=35",
+  "./handwriting-model.js?v=35",
   "./manifest.webmanifest",
   "./icon.svg",
 ];

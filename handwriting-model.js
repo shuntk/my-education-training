@@ -49,11 +49,39 @@ export async function recognizeHandwriting(canvas) {
 }
 
 const lookalikes = { "二": ["ニ"], "力": ["カ"], "夕": ["タ"], "口": ["ロ"], "一": ["ー"], "ニ": ["二"], "カ": ["力"], "タ": ["夕"], "ロ": ["口"], "ヘ": ["へ"] };
+const katakanaCharacters = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン";
+const kanaEquivalents = { "二": "ニ", "力": "カ", "夕": "タ", "口": "ロ", "へ": "ヘ" };
+export function katakanaCandidates(candidates = []) {
+  const scores = new Map();
+  for (const candidate of candidates || []) {
+    const character = kanaEquivalents[candidate.character] || candidate.character;
+    if (!katakanaCharacters.includes(character) || [...character].length !== 1
+      || !Number.isFinite(candidate.score) || candidate.score <= 0) continue;
+    scores.set(character, (scores.get(character) || 0) + candidate.score);
+  }
+  const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
+  return [...scores].map(([character, score]) => ({ character, score, share: score / total }))
+    .sort((a, b) => b.score - a.score);
+}
 // Trial thresholds, not calibrated probabilities or a penmanship assessment.
 export function judgeHandwriting(candidates, expected) {
   if (!candidates?.length) return "uncertain";
   const equivalent = new Set([expected, ...(lookalikes[expected] || [])]);
   const best = candidates[0];
+  if (katakanaCharacters.includes(expected)) {
+    const kana = katakanaCandidates(candidates);
+    const first = kana[0];
+    const second = kana[1];
+    // Both absolute evidence and separation within kana are required. Filtering
+    // alone must not turn a tiny model output into a confident answer.
+    if (!first || first.score < 0.08) return "uncertain";
+    const clear = first.share >= 0.5 && first.score >= (second?.score || 0) * 1.4;
+    if (first.character === expected && clear) return "correct";
+    const targetScore = kana.find((candidate) => candidate.character === expected)?.score || 0;
+    if (first.character !== expected && first.score >= 0.18 && first.share >= 0.6
+      && targetScore < first.score * 0.4) return "incorrect";
+    return "uncertain";
+  }
   if (equivalent.has(best.character) && best.score >= 0.4) return "correct";
   const target = candidates.find((candidate) => equivalent.has(candidate.character));
   if (!equivalent.has(best.character) && best.score >= 0.6 && (target?.score || 0) < 0.1) return "incorrect";
