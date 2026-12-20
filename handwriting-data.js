@@ -1,4 +1,4 @@
-import { kanjiQuestions } from "./kanji-data.js?v=35";
+import { kanjiQuestions } from "./kanji-data.js?v=36";
 
 export const writingLevelId = (mode) => mode.startsWith("katakana-")
   ? `katakana-handwriting-${mode.slice(9)}-46-10` : `kanji-handwriting-${mode}-grade-one-10`;
@@ -34,11 +34,12 @@ function shuffle(items) {
 }
 
 // Cumulative first-attempt counts, shared by writing modes and separate per player.
-export function writingWeakCharacters(data, playerId) {
+export function writingWeakCharacters(data, playerId, subject = "kanji") {
   const stats = data.writingStats?.[playerId] || {};
-  return writingCharacters.map((character) => ({
+  const characters = subject === "katakana" ? katakanaGroups.flatMap((group) => [...group.characters]) : writingCharacters;
+  return characters.map((character) => ({
     character, mistakes: stats[character]?.mistakes || 0, help: stats[character]?.help || 0,
-  })).filter((item) => item.mistakes || item.help)
+  })).filter((item) => subject === "katakana" ? item.mistakes : item.mistakes || item.help)
     .sort((a, b) => b.mistakes - a.mistakes || b.help - a.help);
 }
 
@@ -49,7 +50,7 @@ function characterStats(data, playerId, character) {
 }
 
 export function writingProgress(data, playerId, mode = "learn") {
-  if (!["learn", "test", "weak", "katakana-learn", "katakana-test"].includes(mode)) throw new Error("Unknown writing mode");
+  if (!["learn", "test", "weak", "katakana-learn", "katakana-test", "katakana-weak"].includes(mode)) throw new Error("Unknown writing mode");
   data.writingProgress ||= {};
   const player = data.writingProgress[playerId] ||= {};
   return player[mode] ||= { round: 0, order: [], completed: 0, session: null };
@@ -77,7 +78,10 @@ export function writingSession(data, playerId, mode = "learn") {
     progress.completed = 0;
   }
   if (progress.order.length === progress.completed) {
-    if (mode === "weak") {
+    if (mode === "katakana-weak") {
+      progress.order = writingWeakCharacters(data, playerId, "katakana").map((item) => item.character);
+      if (!progress.order.length) return null;
+    } else if (mode === "weak") {
       // At most two different readings per character, rotated across passes when there are three or more.
       const selected = writingWeakCharacters(data, playerId).flatMap(({ character }) => {
         const variants = readingVariants(character);

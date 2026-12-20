@@ -1,5 +1,5 @@
-import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=35";
-import { writingWeakCharacters } from "./handwriting-data.js?v=35";
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=36";
+import { writingWeakCharacters } from "./handwriting-data.js?v=36";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -516,6 +516,14 @@ function renderWritingHome() {
   });
 }
 
+function renderKatakanaHome() {
+  const characters = writingWeakCharacters(state.data, currentPlayer().id, "katakana");
+  document.querySelector("#katakanaWeakButton").disabled = characters.length === 0;
+  document.querySelector("#katakanaWeakSummary").textContent = characters.length
+    ? `まちがえた ${characters.length}字を やりなおそう。`
+    : "まちがえた 字は まだ ないよ。";
+}
+
 async function openHandwriting(mode) {
   state.writingSubject = mode.startsWith("katakana-") ? "カタカナ" : "1年生の かん字";
   showScreen("writing");
@@ -526,7 +534,7 @@ async function openHandwriting(mode) {
   }
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=35").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=36").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({
@@ -2395,6 +2403,7 @@ function showScreen(name, { remember = true } = {}) {
   els.topTitle.textContent = labels[name][1];
   if (name === "ranking") renderRanking();
   if (name === "writingHome") renderWritingHome();
+  if (name === "katakanaHome") renderKatakanaHome();
   if (name === "writing") handwritingGame?.resume();
 }
 

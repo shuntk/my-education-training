@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=35" />
+    <link rel="stylesheet" href="./styles.css?v=36" />
   </head>
   <body>
     <div class="app-shell">
@@ -277,6 +277,12 @@
             <button class="mode-choice-card kanji-home-choice" data-writing-mode="katakana-learn" type="button"><strong>おぼえる</strong><span>アぎょうから じゅんばんに。わからない ときは おてほんを みよう。</span></button>
             <button class="mode-choice-card kanji-home-choice" data-writing-mode="katakana-test" type="button"><strong>テスト</strong><span>46字を まぜて しゅつだい。こたえた あとに おてほんが でるよ。</span></button>
           </div>
+          <div class="writing-weak-panel">
+            <h3>まちがえた 字を ふくしゅう</h3>
+            <p id="katakanaWeakSummary"></p>
+            <button class="secondary-button" id="katakanaWeakButton" data-writing-mode="katakana-weak" type="button" disabled>まちがえた 字だけ かく</button>
+            <p>これまでに まちがえた 字を、10もんずつ れんしゅうするよ。おてほんを みただけの 字は はいらないよ。</p>
+          </div>
           <p class="writing-note">おためしの よみとりです。はじめは 約17MBを よみこみます。</p>
         </section>
 
@@ -373,6 +379,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=35" type="module"></script>
+    <script src="./app.js?v=36" type="module"></script>
   </body>
 </html>

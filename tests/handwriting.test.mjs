@@ -243,3 +243,21 @@ assert(api.judgeHandwriting([{character:"力", score:0.09}, {character:"カ", sc
 assert(api.judgeHandwriting([{character:"亜", score:0.99}, {character:"ア", score:0.001}], "ア") === "uncertain", "tiny filtered score never becomes correct");
 assert(api.judgeHandwriting([{character:"シ", score:0.2}, {character:"ツ", score:0.19}], "シ") === "uncertain", "near-tied kana stay uncertain");
 console.log("PASS: kana-only candidates, merged aliases, low-evidence and ambiguous-input guards.");
+
+const kanaWeakData = { writingStats: { child: {
+  ...Object.fromEntries([..."アイウエオカキクケコサ"].map((character, index) => [character, { mistakes: index + 1, help: 0 }])),
+  シ: { mistakes: 0, help: 3 }, 学: { mistakes: 9, help: 0 },
+} } };
+assert(api.writingSession({}, "child", "katakana-weak") === null, "no kana mistakes means no practice session");
+assert(api.writingWeakCharacters(kanaWeakData, "other", "katakana").length === 0, "kana mistakes separate by player");
+assert(api.writingWeakCharacters(kanaWeakData, "child", "katakana").length === 11, "kana practice excludes kanji and help-only records");
+const weakKana = api.writingSession(kanaWeakData, "child", "katakana-weak");
+assert(weakKana.questions.length === 10 && weakKana.questions[0].answer === "サ", "kana mistakes ranked and batched");
+api.saveWritingAnswer(kanaWeakData, "child", 0, true, "katakana-weak");
+assert(api.writingSession(JSON.parse(JSON.stringify(kanaWeakData)), "child", "katakana-weak").answers.length === 1, "kana weak saved resume");
+for (let i = 1; i < 10; i++) api.saveWritingAnswer(kanaWeakData, "child", i, true, "katakana-weak");
+api.writingProgress(kanaWeakData, "child", "katakana-weak").session = null;
+assert(api.writingSession(kanaWeakData, "child", "katakana-weak").questions.length === 1, "remaining kana practice batch");
+assert(api.writingProgress(kanaWeakData, "child", "katakana-learn").completed === 0
+  && api.writingProgress(kanaWeakData, "child", "katakana-test").completed === 0, "kana weak leaves normal cycles unchanged");
+console.log("PASS: kana mistake-only practice, ranking by mistakes, batches, saved resume and separate progress.");
