@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=38";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=38";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, acceptWritingAnswer } from "./handwriting-data.js?v=39";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=39";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
@@ -14,7 +14,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
       <div class="writing-actions"><button id="writingUndo" class="secondary-button" type="button">ひとふで けす</button><button id="writingClear" class="secondary-button" type="button">ぜんぶ けす</button><button id="writingHint" class="secondary-button" type="button">おてほんを みる</button></div>
       <p id="writingFeedback" class="feedback" aria-live="polite"></p>
       <div class="writing-actions"><button id="writingCheck" class="primary-button" type="button">こたえる</button><button id="writingNext" class="primary-button" type="button" hidden>つぎへ</button><button id="writingLater" class="secondary-button" type="button">わからない・あとで</button></div>
-      <details class="writing-diagnostics"><summary>おうちのかたへ：よみとりと きろく</summary><p id="writingDiagnostics">まだ よみとっていません。</p><p id="writingHistory"></p></details>
+      <details class="writing-diagnostics"><summary>おうちのかたへ：よみとりと きろく</summary><p id="writingDiagnostics">まだ よみとっていません。</p><p id="writingHistory"></p><div id="writingParentOverride" hidden><p>書けているのに読み取れないときは、おうちの方が確認して進められます。この問題の間違い判定は取り消します。</p><button id="writingAccept" class="secondary-button" type="button">正解にして次へ</button></div></details>
     </div><div id="writingResult" hidden></div>`;
   const el = Object.fromEntries([...root.querySelectorAll("[id]")].map((node) => [node.id.replace("writing", ""), node]));
   const ctx = el.Canvas.getContext("2d", { willReadFrequently: true });
@@ -64,6 +64,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     el.Check.disabled = locked || !strokes.length || pointer !== null;
     for (const name of ["Clear", "Undo", "Hint", "Later"]) el[name].disabled = locked;
     el.Next.disabled = locked;
+    el.Accept.disabled = locked || !strokes.length || pointer !== null;
   }
   function point(event) {
     const box = el.Canvas.getBoundingClientRect();
@@ -125,6 +126,7 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     el.Title.textContent = isWeak() ? "にがてを れんしゅう" : mode.endsWith("learn") ? "おぼえる" : "テスト";
     el.Group.textContent = question().group;
     el.Group.hidden = isKatakana();
+    el.ParentOverride.hidden = !isKatakana();
     el.Canvas.setAttribute?.("aria-label", isKatakana() ? "ここに カタカナを かいてね" : "ここに かん字を かいてね");
     const [before, after] = question().sentence.split("{}");
     el.Sentence.innerHTML = isKatakana()
@@ -166,6 +168,17 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     } finally {
       if (call === token) { busy = false; buttons(); if (el.Next.hidden) resumeClock(); }
     }
+  });
+  el.Accept.addEventListener("click", () => {
+    if (!isKatakana() || !ready || busy || !isActive() || phase === "result"
+      || !strokes.length || pointer !== null) return;
+    pauseClock();
+    if (phase === "main") {
+      if (!acceptWritingAnswer(getData(), player.id, index, mode)) return;
+      session.elapsedMs = elapsedMs;
+      saveData();
+    }
+    advance();
   });
   el.Later.addEventListener("click", () => {
     if (busy || phase !== "main") return;
