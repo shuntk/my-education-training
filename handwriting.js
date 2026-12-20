@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=33";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting } from "./handwriting-model.js?v=33";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters } from "./handwriting-data.js?v=35";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=35";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
@@ -144,8 +144,9 @@ export function createHandwritingGame({ root, getData, saveData, currentPlayer, 
     try {
       const result = await recognizeHandwriting(el.Canvas);
       if (call !== token || !isActive()) return;
-      el.Diagnostics.textContent = result?.candidates?.length
-        ? `${result.candidates.slice(0, 5).map((c) => `${c.character} ${(c.score * 100).toFixed(1)}%`).join(" / ")}（処理 ${Math.round(result.elapsedMs)}ms）`
+      const displayedCandidates = isKatakana() ? katakanaCandidates(result?.candidates) : result?.candidates;
+      el.Diagnostics.textContent = displayedCandidates?.length
+        ? `${displayedCandidates.slice(0, 5).map((c) => `${c.character} ${(c.score * 100).toFixed(1)}%`).join(" / ")}（${isKatakana() ? "カタカナ候補・元のスコア／" : ""}処理 ${Math.round(result.elapsedMs)}ms）`
         : "字を うまく よみとれませんでした。";
       const verdict = judgeHandwriting(result?.candidates, question().answer);
       if (verdict === "uncertain") {
