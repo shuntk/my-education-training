@@ -16,6 +16,9 @@ const CREATURES = [
 const RARITIES = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 2, 3];
 const RARITY_NAMES = ["なかま", "レア", "スーパーレア", "でんせつ"];
 const TYPING_HITS = 10;
+const BATTLE_LIVES = 3;
+const KEY_TIME_MS = 5000;
+const STARTER_PARTNER = 1;
 const LEGACY_COUNTS = [2, 3, 5, 2, 3, 5, 2, 5, 8, 2, 5, 8];
 const STEPS = [
   "fj", "fjdk", "fjdk", "fjdksl", "fjdksl", "fjdksl",
@@ -108,8 +111,11 @@ function creatureCard(index, level, available, canGrow) {
   return `<button class="typing-guide-card ${found ? "caught" : ""} rarity-card-${RARITIES[index]}" type="button" data-stage="${index}" ${available ? "" : "disabled"} aria-label="${found ? name + "と もういちど あそぶ" : available ? "つぎの ぼうけん" : "まだ であっていない なかま"}"><span class="typing-guide-number">No.${String(index + 1).padStart(3, "0")} · ${found ? "Lv." + level : available ? "つぎは ここ" : region}</span>${creatureArt(index, !found, level)}<strong>${found ? name : "？？？"}</strong><span class="monster-card-badges">${creatureBadges(index)}</span><span>${found ? next : "10打で ゲット！"}</span><span class="monster-card-growth">${found ? canGrow ? "10打で レベルアップ" : "そろえたら しんかできるよ" : description}</span></button>`;
 }
 
-export function createTypingGame({ root, getData, saveData, getPlayerId, isActive }) {
+export function createTypingGame({ root, getData, saveData, getPlayerId, isActive,
+  now = () => performance.now(), scheduleTick = (fn) => setInterval(fn, 100), cancelTick = clearInterval,
+}) {
   let stage = 0, session = null, running = false, detected = null;
+  let timer = null, deadline = 0, battleResult = null;
   const $ = (selector) => root.querySelector(selector);
   function progress() {
     const data = getData();
@@ -121,7 +127,15 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
   function persist() { progress().session = session; saveData(); }
   function nextStage() { return nextTypingStage(progress()); }
   function layout() { return getData().typingLayout === "us" ? "us" : getData().typingLayout === "jp" ? "jp" : detected || "jp"; }
+  function selectedPartner(p = progress()) {
+    return p.caught.includes(p.partner) ? p.partner : p.caught[0] ?? STARTER_PARTNER;
+  }
+  function stopClock() {
+    if (timer !== null) cancelTick(timer);
+    timer = null;
+  }
   function open() {
+    stopClock(); running = false; battleResult = null;
     const p = progress();
     session = p.session;
     if (session && (!Number.isInteger(session.stage) || !STEPS[session.stage] || !Array.isArray(session.keys)
@@ -132,7 +146,14 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
       session.round = p.caught.length === STEPS.length ? Math.max(2, typingRound(p)) : 1;
       if (session.keys.length < TYPING_HITS) session.keys = makeTypingLesson(session.stage, Math.random, session.keys, session.round);
       if (!Number.isSafeInteger(session.mistakes) || session.mistakes < 0) session.mistakes = 0;
-      session.version = 2;
+      if (session.version >= 3) {
+        if (!Number.isInteger(session.lives) || session.lives < 1 || session.lives > BATTLE_LIVES) session = null;
+        else session.remainingMs = Number.isFinite(session.remainingMs) ? Math.max(0, Math.min(KEY_TIME_MS, session.remainingMs)) : KEY_TIME_MS;
+      } else { session.lives = BATTLE_LIVES; session.remainingMs = KEY_TIME_MS; }
+      if (session) {
+        if (!p.caught.includes(session.partner) && !(p.caught.length === 0 && session.partner === STARTER_PARTNER)) session.partner = selectedPartner(p);
+        session.version = 3;
+      }
     }
     stage = session ? session.stage : nextStage();
     persist();
@@ -143,27 +164,36 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     const p = progress(), caught = p.caught.includes(stage), [stageKeys, count] = STEPS[stage];
     const level = p.captures[stage] || 0, name = typingCreatureName(stage, level), round = typingRound(p);
     const keys = round >= 2 ? STEPS[STEPS.length - 1][0] : stageKeys;
+    const partner = session?.partner ?? battleResult?.partner ?? selectedPartner(p);
+    const partnerLevel = battleResult?.partnerLevel ?? p.captures[partner] ?? 1;
+    const partnerName = typingCreatureName(partner, partnerLevel);
     const newKeys = [...keys].filter((k) => stage === 0 || !STEPS[stage - 1][0].includes(k));
     root.innerHTML = `
-      <div class="typing-heading"><div><p class="eyebrow">TINY ISLAND · はじめての タイピング</p><h2>ことこと島の なかまさがし</h2><p>ゆっくりで だいじょうぶ。キーを おして、なかまに あおう。</p></div>
+      <div class="typing-heading"><div><p class="eyebrow">TINY ISLAND · はじめての タイピング</p><h2>ことこと島の なかまさがし</h2><p>あいぼうと いっしょに、タイピングで たたかおう！</p></div>
         <span class="typing-collection-count"><small>COLLECTION</small>なかま ${p.caught.length} / ${STEPS.length}</span></div>
-      <div class="typing-expedition"><strong><span class="typing-round-label">${round}周目</span> ${round === 1 ? "10打で モンスターを ゲット！" : "もういちど ゲットして、そだてよう！"}</strong><p>Lv.1 → 2回目で Lv.2に しんか → 3回目で Lv.3に さいしゅうしんか。${round === 1 ? "まずは12ひきを あつめよう。" : "すきな 子を ずかんから えらんでも OK！"}</p></div>
+      <div class="typing-expedition"><strong><span class="typing-round-label">${round}周目</span> 10回 こうげきして、あいてを たおそう！</strong><p>ライフは3つ。まちがい・5秒の 時間ぎれで1つへるよ。勝つとゲット、2周目からはレベルアップ！</p></div>
+      <div class="battle-partner-picker"><label>${battleResult ? "つぎの あいぼう" : "あいぼう"} <select data-partner aria-label="バトルの相棒" ${session ? "disabled" : ""}>${(p.caught.length ? p.caught : [STARTER_PARTNER]).map(i => `<option value="${i}" ${i === partner ? "selected" : ""}>${typingCreatureName(i, p.captures[i] || 1)} · Lv.${p.captures[i] || 1}${p.caught.includes(i) ? "" : "（おたすけ）"}</option>`).join("")}</select></label><span>${p.caught.length ? "ゲットした なかまを えらんで たたかおう！" : "はじめは おたすけの コノマルが いっしょだよ。"}</span></div>
       <div class="typing-adventure">
         <div class="typing-scene" data-region="${Math.floor(stage / 3)}">
-          <div class="typing-scene-top"><span>${CREATURES[stage][1]} · ${stage + 1} / ${STEPS.length}</span><span>じかんせいげん なし</span></div>
-          <div class="monster-encounter"><span class="monster-encounter-label">${caught ? "YOUR PARTNER" : "NEW ENCOUNTER"}</span><strong>${name} ${caught ? `<small>Lv.${level}</small>` : ""}</strong><span class="monster-encounter-badges">${creatureBadges(stage)}</span></div><div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
-          <div class="typing-creature-wrap"><span class="monster-platform" aria-hidden="true"></span>${creatureArt(stage, false, level)}<span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div>
-          <div class="typing-scene-caption">${caught ? name + "と もういちど あそぼう" : "やせいの " + name + "が あらわれた！"}</div>
+          <div class="typing-scene-top"><span>${CREATURES[stage][1]} · ${stage + 1} / ${STEPS.length}</span><span>タイピング バトル</span></div>
+          <div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
+          <div class="battle-arena">
+            <div class="battle-unit battle-partner"><div class="battle-unit-label"><small>YOUR PARTNER</small><strong>${partnerName}</strong><span>Lv.${partnerLevel}${p.caught.includes(partner) ? "" : " · おたすけ"}</span></div><div class="battle-ally-art">${creatureArt(partner, false, partnerLevel)}</div></div>
+            <span class="battle-versus" aria-hidden="true">VS</span><span class="battle-projectile" aria-hidden="true">✦</span>
+            <div class="battle-unit battle-enemy"><div class="battle-unit-label"><small>${battleResult?.won ? "GET!" : "OPPONENT"}</small><strong>${name}</strong><span class="battle-enemy-health">HP ${TYPING_HITS} / ${TYPING_HITS}</span><span class="battle-hp-track"><span class="battle-hp-fill"></span></span></div><div class="typing-creature-wrap battle-enemy-art">${creatureArt(stage, false, level)}<span class="battle-damage-number" aria-hidden="true">−1</span><span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div></div>
+          </div>
+          <div class="typing-scene-caption">${partnerName}と たたかおう！</div>
           <div class="typing-trail" aria-label="ぼうけんの すすみぐあい">${Array.from({ length: count }, (_, i) => `<span data-step="${i}">✦</span>`).join("")}</div>
         </div>
         <div class="typing-controls">
-          <p class="eyebrow">ステップ ${stage + 1} · ${count}打で ${caught ? round > 1 ? "レベルアップ" : "れんしゅう" : "ゲット"}</p>
+          <p class="eyebrow">バトル ${stage + 1} · 10回 こうげきで ${caught ? round > 1 ? "レベルアップ" : "れんしゅう" : "ゲット"}</p>
+          <div class="battle-status"><span class="battle-lives"></span><span class="battle-clock-time"></span></div><div class="battle-clock-track" aria-hidden="true"><span class="battle-clock-fill"></span></div>
           <h3>${round === 1 && newKeys.length ? "あたらしい キーも まぜよう" : "ゆびを かえて おしてみよう"} <span class="typing-key-list">${[...keys].map(displayKey).join(" · ")}</span></h3>
           <p class="typing-pattern-note">左右を こうごに。おなじ キーは つづかないよ。</p>
           <div class="typing-prompt" tabindex="-1" aria-label="ここで キーボードを おしてね"><span class="typing-next-key">${displayKey(session ? session.keys[session.cursor] : keys[0])}</span><span class="typing-key-caption">じゅんびは いい？</span></div>
           <p class="typing-feedback" role="status" aria-live="polite">FとJの でっぱりに、ひとさしゆびを おこう。</p>
           <div class="typing-actions"><button type="button" class="primary-button" data-action="start">${session ? "つづきから" : "ぼうけんに でる"}</button><button type="button" class="secondary-button" data-action="pause" hidden>ひとやすみ</button></div>
-          <p class="typing-small">1文字ずつ おしてね。まちがえても なかまは にげないよ。<br>パソコンの キーボードを つかってね（英数入力）。</p>
+          <p class="typing-small">正しいキーで こうげき！ ライフが0で まけ。<br>ひとやすみ中は タイマーも とまるよ。<br>パソコンの キーボードを つかってね（英数入力）。</p>
         </div>
       </div>
       <div class="typing-keyboard-panel"><div class="typing-keyboard-heading"><h3>ゆびの おうち</h3><label>キーボード <select data-layout aria-label="キーボードの配列"><option value="auto">自動（JP仮表示）</option><option value="jp">JP（日本語）</option><option value="us">US（英語）</option></select></label></div>
@@ -180,6 +210,7 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     $("[data-layout]").value = getData().typingLayout || "auto";
     renderKeyboard();
     if (session) updatePrompt();
+    renderBattleStatus();
   }
   function renderKeyboard() {
     const jp = layout() === "jp";
@@ -218,32 +249,94 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     root.querySelectorAll("[data-step]").forEach((el) => el.classList.toggle("done", Number(el.dataset.step) < session.cursor));
     highlight();
   }
+  function renderBattleStatus() {
+    const lives = session?.lives ?? battleResult?.lives ?? BATTLE_LIVES;
+    const cursor = session?.cursor ?? battleResult?.cursor ?? 0;
+    const remaining = session?.remainingMs ?? KEY_TIME_MS;
+    const hp = Math.max(0, TYPING_HITS - cursor);
+    $(".battle-lives").textContent = `ライフ ${"♥".repeat(lives)}${"♡".repeat(BATTLE_LIVES - lives)} ${lives}/${BATTLE_LIVES}`;
+    $(".battle-clock-time").textContent = battleResult ? battleResult.won ? "しょうり！" : "まけ…" : `あと ${(remaining / 1000).toFixed(1)}秒`;
+    $(".battle-clock-fill").style.transform = `scaleX(${battleResult ? 0 : remaining / KEY_TIME_MS})`;
+    $(".battle-clock-track").classList.toggle("urgent", !battleResult && remaining <= 1500);
+    $(".battle-enemy-health").textContent = `HP ${hp} / ${TYPING_HITS}`;
+    $(".battle-hp-fill").style.transform = `scaleX(${hp / TYPING_HITS})`;
+  }
+  function animateBattle(className) {
+    const arena = $(".typing-adventure");
+    arena.classList.remove("battle-attack", "battle-hurt");
+    void arena.offsetWidth;
+    arena.classList.add(className);
+  }
+  function tick() {
+    if (!running || !session) return;
+    if (!isActive() || document.hidden) { pause(); return; }
+    session.remainingMs = Math.max(0, deadline - now());
+    if (session.remainingMs <= 0) takeDamage("timeout");
+    else renderBattleStatus();
+  }
   function start() {
     if (running) return;
-    const round = typingRound(progress());
-    session ||= { version: 2, stage, round, keys: makeTypingLesson(stage, Math.random, [], round), cursor: 0, mistakes: 0 };
+    battleResult = null;
+    const p = progress(), round = typingRound(p);
+    session ||= { version: 3, stage, round, keys: makeTypingLesson(stage, Math.random, [], round), cursor: 0, mistakes: 0, lives: BATTLE_LIVES, remainingMs: KEY_TIME_MS, partner: selectedPartner(p) };
     running = true;
+    deadline = now() + session.remainingMs;
+    stopClock(); timer = scheduleTick(tick);
     persist();
     $("[data-action=start]").hidden = true;
     $("[data-action=pause]").hidden = false;
-    $(".typing-feedback").textContent = "色が ついた ゆびで、おしてみよう！";
-    updatePrompt();
+    $("[data-partner]").disabled = true;
+    $(".typing-feedback").textContent = "5秒いないに 正しいキーで こうげき！";
+    updatePrompt(); renderBattleStatus();
     $(".typing-prompt").focus({ preventScroll: true });
+    tick();
   }
   function pause() {
     if (!running) return;
-    running = false;
+    session.remainingMs = Math.max(0, deadline - now());
+    running = false; stopClock(); persist();
     $("[data-action=start]").hidden = false;
     $("[data-action=start]").textContent = "つづきから";
     $("[data-action=pause]").hidden = true;
-    $(".typing-feedback").textContent = "ひとやすみ。つづきは とってあるよ。";
+    $(".typing-feedback").textContent = "ひとやすみ。ライフと のこり時間は とってあるよ。";
+    renderBattleStatus();
+  }
+  function takeDamage(reason) {
+    if (!running || !session) return;
+    session.lives -= 1;
+    session.mistakes += 1;
+    session.remainingMs = KEY_TIME_MS;
+    if (session.lives <= 0) { lose(); return; }
+    deadline = now() + KEY_TIME_MS;
+    persist(); renderBattleStatus(); animateBattle("battle-hurt");
+    $(".typing-feedback").textContent = reason === "timeout" ? "時間ぎれ！ ライフが1へった。同じキーで もういちど！" : `ちがうキー！ ライフが1へった。${displayKey(session.keys[session.cursor])}で こうげき！`;
+  }
+  function battleSnapshot(won) {
+    const p = progress();
+    return { won, partner: session.partner, partnerLevel: p.captures[session.partner] || 1, lives: session.lives, cursor: session.cursor };
+  }
+  function lose() {
+    running = false; stopClock();
+    battleResult = battleSnapshot(false);
+    session = null; persist(); render();
+    $(".typing-adventure").classList.add("typing-defeat");
+    $(".typing-next-key").textContent = "…";
+    $(".typing-key-caption").textContent = "ライフが なくなった…";
+    $(".typing-feedback").textContent = "バトルに まけた…。なかまと レベルは そのまま。もういちど ちょうせんしよう！";
+    $(".typing-scene-caption").textContent = "つぎは きっと かてる！";
+    const button = $("[data-action=start]");
+    button.dataset.action = "retry";
+    button.textContent = "もういちど たたかう";
+    $(".typing-prompt").focus({ preventScroll: true });
   }
   function finish() {
-    running = false;
+    running = false; stopClock();
+    battleResult = battleSnapshot(true);
     const p = progress(), mistakes = session.mistakes;
     const result = awardTypingCapture(p, stage);
     session = null; persist(); render();
     const name = typingCreatureName(stage, result.level);
+    $(".typing-adventure").classList.add("battle-victory");
     $(".typing-adventure").classList.add(result.evolved ? "typing-evolution" : "typing-success");
     $(".typing-next-key").textContent = result.evolved ? "✧" : "✦";
     $(".typing-key-caption").textContent = result.evolved ? "おめでとう！ しんかした！" : result.first ? "ゲット！ ずかんに とうろく！" : result.grows ? "レベルアップ！" : "れんしゅう できたね！";
@@ -262,19 +355,27 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     if (button.dataset.action === "start") start();
+    else if (button.dataset.action === "retry") { battleResult = null; render(); start(); }
     else if (button.dataset.action === "pause") pause();
     else if (button.dataset.action === "next") {
-      stage = nextStage(); render();
+      battleResult = null; stage = nextStage(); render();
       $("[data-action=start]").focus({ preventScroll: true });
     } else if (button.dataset.stage !== undefined) {
       if (running || session) { $(".typing-feedback").textContent = "いまの ぼうけんを おえてから、あそぼう。"; return; }
       const selected = Number(button.dataset.stage);
       if (!Number.isInteger(selected) || !STEPS[selected] || (!progress().caught.includes(selected) && selected !== nextStage())) return;
-      stage = selected; render(); $("[data-action=start]").focus({ preventScroll: true });
+      battleResult = null; stage = selected; render(); $("[data-action=start]").focus({ preventScroll: true });
     }
   });
   root.addEventListener("change", (event) => {
+    if (event.target.matches("[data-partner]")) {
+      if (session || running) return;
+      const partner = Number(event.target.value), p = progress();
+      if (!p.caught.includes(partner)) return;
+      p.partner = partner; saveData(); battleResult = null; render(); return;
+    }
     if (!event.target.matches("[data-layout]")) return;
+    pause();
     getData().typingLayout = event.target.value;
     saveData(); renderKeyboard();
   });
@@ -288,27 +389,28 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
       || event.target.closest("select, input, textarea, button")) return;
     if (event.key === "Escape") { event.preventDefault(); pause(); return; }
     if (event.isComposing || event.key === "Process" || event.keyCode === 229) {
+      pause();
       $(".typing-feedback").textContent = "「英数」または「半角/全角」で、英字入力に きりかえてね。";
       return;
     }
     if (event.key.length !== 1) return;
     event.preventDefault();
-    if (event.key.toLowerCase() !== session.keys[session.cursor]) {
-      session.mistakes += 1; persist();
-      $(".typing-feedback").textContent = `だいじょうぶ。${displayKey(session.keys[session.cursor])}を おしてみよう。`;
-      return;
-    }
-    $(".typing-creature-wrap").classList.remove("typing-hop");
-    void $(".typing-creature-wrap").offsetWidth;
-    $(".typing-creature-wrap").classList.add("typing-hop");
+    const livesBefore = session.lives;
+    tick();
+    if (!running || !session || session.lives !== livesBefore) return;
+    if (event.key.toLowerCase() !== session.keys[session.cursor]) { takeDamage("wrong"); return; }
+    animateBattle("battle-attack");
     session.cursor += 1;
+    session.remainingMs = KEY_TIME_MS;
+    deadline = now() + KEY_TIME_MS;
     if (session.cursor === session.keys.length) finish();
     else {
-      persist(); updatePrompt();
-      $(".typing-feedback").textContent = "いいね！ なかまに ちかづいたよ。";
+      persist(); updatePrompt(); renderBattleStatus();
+      $(".typing-feedback").textContent = `${typingCreatureName(session.partner, progress().captures[session.partner] || 1)}の こうげき！ あいてに1ダメージ！`;
     }
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && isActive()) pause(); });
   window.addEventListener("blur", () => { if (isActive()) pause(); });
+  window.addEventListener("pagehide", () => { if (isActive()) pause(); });
   return { open, leave: pause };
 }

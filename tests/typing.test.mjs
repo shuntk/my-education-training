@@ -6,7 +6,7 @@ const listeners = {}, windowListeners = {};
 function element() {
   const nodes = new Map(), classes = new Set();
   return {
-    dataset: {}, textContent: '', hidden: false, disabled: false,
+    dataset: {}, style: {}, textContent: '', hidden: false, disabled: false,
     classList: { add: x => classes.add(x), remove: x => classes.delete(x), toggle(x, v) { v ? classes.add(x) : classes.delete(x); }, contains: x => classes.has(x) },
     addEventListener(type, fn) { this[type] = fn; },
     querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); },
@@ -59,8 +59,11 @@ assert.equal(typingRound(normalized), 1);
 assert.equal(nextTypingStage(normalized), 1);
 
 let player = 'one', active = true, saves = 0;
+let clock = 0, timerId = 0;
+const pendingTimers = new Map();
+const advance = ms => { clock += ms; for (const tick of [...pendingTimers.values()]) tick(); };
 const data = { records: [{ score: 10 }] }, root = element();
-const game = createTypingGame({ root, getData: () => data, saveData: () => saves++, getPlayerId: () => player, isActive: () => active });
+const game = createTypingGame({ root, getData: () => data, saveData: () => saves++, getPlayerId: () => player, isActive: () => active, now: () => clock, scheduleTick: fn => { pendingTimers.set(++timerId, fn); return timerId; }, cancelTick: id => pendingTimers.delete(id) });
 const p = () => data.typingProgress[player];
 const node = selector => root.querySelector(selector);
 function click(action) { root.click({ target: { closest: () => ({ dataset: { action } }) } }); }
@@ -79,6 +82,7 @@ assert.equal(p().session.mistakes, 1);
 const firstKey = p().session.keys[0];
 for (const overrides of [{ repeat: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) press(firstKey, overrides);
 assert.equal(p().session.cursor, 0, 'repeat, shortcuts and IME must not answer');
+click('start');
 press(firstKey.toUpperCase());
 assert.equal(p().session.cursor, 1, 'caps lock is accepted');
 game.leave(); press(p().session.keys[1]);
@@ -186,5 +190,67 @@ assert.deepEqual(p().captures, grown.captures, 'opening the screen never awards 
 player = 'invalid';
 data.typingProgress[player] = { caught: [], session: { stage: 0, keys: ['invalid'], cursor: 0 } };
 game.open(); assert.equal(p().session, null, 'invalid sessions are discarded without awarding');
+// Battle lives and deadline: ten attacks win, three mixed failures lose with no rewards.
+player = 'battle'; game.open(); click('start');
+assert.equal(p().session.lives, 3);
+assert.equal(p().session.partner, 1, 'new players get the helper partner');
+assert.equal(pendingTimers.size, 1);
+const battleKey = p().session.keys[0];
+press('x'); assert.equal(p().session.lives, 2); assert.equal(p().session.cursor, 0);
+advance(4999); assert.equal(p().session.lives, 2, 'deadline has not elapsed');
+advance(1); assert.equal(p().session.lives, 1); assert.equal(p().session.cursor, 0);
+assert.match(node('.typing-feedback').textContent, /時間ぎれ/);
+press('x'); assert.equal(p().session, null); assert.equal(pendingTimers.size, 0);
+assert.equal(p().caught.length, 0); assert.deepEqual(p().captures, {});
+assert.ok(node('.typing-adventure').classList.contains('typing-defeat'));
+assert.ok(node('.battle-lives').textContent.includes('0/3'));
+assert.equal(node('[data-action=start]').dataset.action, 'retry');
+press(battleKey); assert.equal(p().caught.length, 0, 'input after defeat cannot win');
+click('retry'); assert.equal(p().session.lives, 3); assert.equal(p().session.cursor, 0);
+assert.equal(pendingTimers.size, 1, 'retry has exactly one clock');
+const rewardKey=p().session.keys[0];
+advance(4000); press(rewardKey); assert.equal(p().session.remainingMs, 5000, 'correct attacks reset deadline');
+assert.equal(node('.battle-enemy-health').textContent, 'HP 9 / 10');
+finishCurrent(); assert.equal(p().captures[0], 1); assert.equal(pendingTimers.size, 0);
+// Deadline is checked before input, even if the interval callback was delayed.
+click('next'); click('start'); const lateKey=p().session.keys[0]; clock += 5000; press(lateKey);
+assert.equal(p().session.cursor, 0); assert.equal(p().session.lives, 2);
+advance(5000); assert.equal(p().session.lives, 1);
+advance(5000); assert.equal(p().session, null, 'three timeouts can lose a battle');
+assert.equal(p().captures[0], 1); assert.equal(p().caught.length, 1);
+// Pause, screen leave, blur and pagehide stop the clock and preserve remaining time and lives.
+click('retry'); advance(3200); game.leave();
+assert.equal(p().session.remainingMs, 1800); assert.equal(pendingTimers.size, 0);
+advance(60000); assert.equal(p().session.lives, 3);
+data.typingProgress[player]=JSON.parse(JSON.stringify(p())); game.open(); click('start');
+assert.equal(p().session.remainingMs, 1800); advance(1799); assert.equal(p().session.lives, 3);
+advance(1); assert.equal(p().session.lives, 2);
+windowListeners.pagehide(); assert.equal(pendingTimers.size, 0);
+advance(20000); game.open(); click('start'); assert.equal(p().session.lives, 2);
+windowListeners.blur(); assert.equal(pendingTimers.size, 0);
+// Switching keyboard layout pauses, rather than consuming time while selecting.
+click('start'); advance(1000);
+root.change({ target: { value: 'us', matches: selector => selector === '[data-layout]' } });
+assert.equal(pendingTimers.size, 0); assert.equal(p().session.remainingMs, 4000);
+assert.equal(data.typingLayout, 'us');
+// A chosen owned partner, including evolved art, persists; losses preserve the entire collection.
+player='partners';
+data.typingProgress[player]={ caught:Array.from({length:12},(_,i)=>i), captures:{0:3,1:2}, session:null };
+game.open(); root.change({ target:{value:'1',matches:selector=>selector==='[data-partner]'} });
+assert.equal(p().partner, 1); click('start'); assert.equal(p().session.partner,1);
+const collection=JSON.parse(JSON.stringify({caught:p().caught,captures:p().captures}));
+press('x'); press('x'); press('x');
+assert.deepEqual({caught:p().caught,captures:p().captures},collection);
+assert.equal(p().partner,1); assert.equal(pendingTimers.size,0);
+game.open(); click('start'); assert.equal(p().session.partner,1); game.leave();
+// Pre-battle saved mistakes do not retroactively remove lives; battle sessions never refill them.
+player='old-mistakes';
+data.typingProgress[player]={caught:[],session:{version:2,stage:0,keys:makeTypingLesson(0),cursor:3,mistakes:20}};
+game.open(); assert.equal(p().session.lives,3); assert.equal(p().session.cursor,3);
+click('start'); press('x'); game.leave(); game.open();
+assert.equal(p().session.lives,2); assert.equal(p().session.cursor,3);
+player='invalid-battle';
+data.typingProgress[player]={caught:[],session:{version:3,stage:0,keys:makeTypingLesson(0),cursor:0,lives:0}};
+game.open(); assert.equal(p().session,null); assert.equal(pendingTimers.size,0);
 assert.ok(saves > 100);
-console.log('PASS: ten balanced alternating keystrokes, no repeated keys, guards, resume, ten-hit capture, three laps, level-up and two real evolution forms, practice rules, player separation and old save migration.');
+console.log('PASS: battle lives, wrong keys, mixed failures, 5-second deadlines, retries, partner selection, timer cleanup and pause/resume; ten balanced alternating keystrokes, no repeated keys, guards, resume, ten-hit capture, three laps, level-up and two real evolution forms, practice rules, player separation and old save migration.');
