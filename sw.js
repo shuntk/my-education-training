@@ -1,17 +1,17 @@
-const CACHE_NAME = "learning-training-v43";
+const CACHE_NAME = "learning-training-v44";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=43",
-  "./app.js?v=43",
-  "./typing.js?v=43",
+  "./styles.css?v=44",
+  "./app.js?v=44",
+  "./typing.js?v=44",
   "./assets/typing-monsters-v2.png",
   "./assets/typing-monsters-evolution-1.png",
   "./assets/typing-monsters-evolution-2.png",
-  "./kanji-data.js?v=43",
-  "./handwriting.js?v=43",
-  "./handwriting-data.js?v=43",
-  "./handwriting-model.js?v=43",
+  "./kanji-data.js?v=44",
+  "./handwriting.js?v=44",
+  "./handwriting-data.js?v=44",
+  "./handwriting-model.js?v=44",
   "./manifest.webmanifest",
   "./icon.svg",
 ];

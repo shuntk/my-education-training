@@ -2369,3 +2369,16 @@ dialog::backdrop {
   .battle-attack .battle-damage-number, .battle-hurt .battle-partner { animation: none; }
   .battle-clock-fill, .battle-hp-fill { transition: none; }
 }
+
+/* Choose relaxed practice or the existing timed battle; progress is shared. */
+.typing-mode-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.typing-mode-option { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px 12px; padding: 12px 14px; background: #fffdf7; color: #526957; border: 2px solid #d4decc; border-radius: 12px; text-align: center; }
+.typing-mode-option strong { font-size: 1rem; }
+.typing-mode-option span { font-size: .72rem; font-weight: 500; }
+.typing-mode-option.selected { background: #e7f1df; color: #254e38; border-color: #58845b; box-shadow: inset 0 0 0 1px #58845b; }
+.typing-mode-option:focus-visible { outline: 3px solid #397968; outline-offset: 3px; }
+@media (max-width: 650px) {
+  .typing-mode-option { padding: 10px 8px; flex-direction: column; }
+  .typing-mode-option strong { font-size: .9rem; }
+  .typing-mode-option span { font-size: .65rem; }
+}
