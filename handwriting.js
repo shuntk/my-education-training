@@ -1,5 +1,5 @@
-import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, acceptWritingAnswer } from "./handwriting-data.js?v=42";
-import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=42";
+import { writingLevelId, writingProgress, writingSession, saveWritingAnswer, saveWritingHint, writingWeakCharacters, acceptWritingAnswer } from "./handwriting-data.js?v=43";
+import { loadHandwritingModel, recognizeHandwriting, judgeHandwriting, katakanaCandidates } from "./handwriting-model.js?v=43";
 
 export function createHandwritingGame({ root, getData, saveData, currentPlayer, isActive, onRanking }) {
   root.innerHTML = `
