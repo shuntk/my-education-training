@@ -15,12 +15,57 @@ const CREATURES = [
 ];
 const RARITIES = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 2, 3];
 const RARITY_NAMES = ["なかま", "レア", "スーパーレア", "でんせつ"];
+const TYPING_HITS = 10;
+const LEGACY_COUNTS = [2, 3, 5, 2, 3, 5, 2, 5, 8, 2, 5, 8];
 const STEPS = [
-  ["fj", 2], ["fj", 3], ["fj", 5],
-  ["dk", 2], ["fjdk", 3], ["fjdk", 5],
-  ["sl", 2], ["fjdksl", 5], ["fjdksl", 8],
-  ["a;", 2], ["fjdksla;", 5], ["fjdksla;", 8],
+  "fj", "fjdk", "fjdk", "fjdksl", "fjdksl", "fjdksl",
+  "fjdksla;", "fjdksla;", "fjdksla;", "fjdksla;", "fjdksla;", "fjdksla;",
+].map((keys) => [keys, TYPING_HITS]);
+const EVOLVED_NAMES = [
+  ["リフリア", "ヴェルリーフ"], ["コノガル", "コノグラン"],
+  ["ハナリル", "フロリシア"], ["ミズリア", "アクアリオン"],
+  ["ホシラージ", "アストレイ"], ["ナミオーラ", "タイダリア"],
+  ["モスグリフ", "モスガルド"], ["ヨルウィング", "ノクティオン"],
+  ["トモリガル", "ルミナリオン"], ["ユキルーナ", "ユキレオーネ"],
+  ["ライゼル", "ライヴァーン"], ["セレスディア", "セレスレギア"],
 ];
+export function typingEvolution(level) { return level >= 3 ? 2 : level >= 2 ? 1 : 0; }
+export function typingCreatureName(index, level = 1) {
+  const form = typingEvolution(level);
+  return form ? EVOLVED_NAMES[index][form - 1] : CREATURES[index][0];
+}
+export function normalizeTypingProgress(p) {
+  const validId = (id) => Number.isInteger(id) && id >= 0 && id < STEPS.length;
+  p.caught = [...new Set((Array.isArray(p.caught) ? p.caught : []).filter(validId))];
+  const saved = p.captures && typeof p.captures === "object" ? p.captures : {};
+  p.captures = {};
+  for (let i = 0; i < STEPS.length; i++) {
+    const level = saved[i];
+    if (Number.isSafeInteger(level) && level > 0) {
+      p.captures[i] = level;
+      if (!p.caught.includes(i)) p.caught.push(i);
+    } else if (p.caught.includes(i)) p.captures[i] = 1;
+  }
+  p.version = 2;
+  return p;
+}
+export function typingRound(p) {
+  return Math.min(...STEPS.map((_, i) => p.captures[i] || 0)) + 1;
+}
+export function nextTypingStage(p) {
+  const least = Math.min(...STEPS.map((_, i) => p.captures[i] || 0));
+  return STEPS.findIndex((_, i) => (p.captures[i] || 0) === least);
+}
+export function awardTypingCapture(p, stage) {
+  normalizeTypingProgress(p);
+  const previousLevel = p.captures[stage] || 0, first = previousLevel === 0;
+  // Finish collecting all 12 before duplicate practice can grow a companion.
+  const grows = first || p.caught.length === STEPS.length;
+  if (first) p.caught.push(stage);
+  const level = grows ? Math.min(previousLevel + 1, Number.MAX_SAFE_INTEGER) : previousLevel;
+  p.captures[stage] = level;
+  return { previousLevel, level, first, grows, evolved: typingEvolution(level) > typingEvolution(previousLevel) };
+}
 const FINGERS = {
   a: ["ひだりの こゆび", 0], s: ["ひだりの くすりゆび", 1],
   d: ["ひだりの なかゆび", 2], f: ["ひだりの ひとさしゆび", 3],
@@ -28,24 +73,39 @@ const FINGERS = {
   l: ["みぎの くすりゆび", 8], ";": ["みぎの こゆび", 9],
 };
 const displayKey = (key) => key.toUpperCase();
-export function makeTypingLesson(stage, random = Math.random) {
-  const [keys, count] = STEPS[Math.max(0, Math.min(STEPS.length - 1, stage))];
-  // Include every new key in the short introduction, then mix for practice.
-  return Array.from({ length: count }, (_, i) => count === 2 ? keys[i] : keys[Math.floor(random() * keys.length)]);
+export function makeTypingLesson(stage, random = Math.random, prefix = [], round = 1) {
+  const [stageKeys] = STEPS[Math.max(0, Math.min(STEPS.length - 1, stage))];
+  const keys = round >= 2 ? STEPS[STEPS.length - 1][0] : stageKeys;
+  const result = prefix.slice(0, TYPING_HITS);
+  const left = "asdf", hands = [[...keys].filter((k) => left.includes(k)), [...keys].filter((k) => !left.includes(k))];
+  const counts = Object.fromEntries([...keys].map((k) => [k, 0])), lastByHand = [null, null];
+  for (const key of result) { counts[key] += 1; lastByHand[left.includes(key) ? 0 : 1] = key; }
+  let hand = result.length ? (left.includes(result[result.length - 1]) ? 1 : 0) : (random() < 0.5 ? 0 : 1);
+  while (result.length < TYPING_HITS) {
+    const least = Math.min(...hands[hand].map((k) => counts[k]));
+    let candidates = hands[hand].filter((k) => counts[k] === least);
+    const differentFinger = candidates.filter((k) => k !== lastByHand[hand]);
+    if (differentFinger.length) candidates = differentFinger;
+    const key = candidates[Math.floor(random() * candidates.length)];
+    result.push(key); counts[key] += 1; lastByHand[hand] = key; hand = 1 - hand;
+  }
+  return result;
 }
 export function recognizeTypingLayout(code) {
   return ["IntlYen", "IntlRo", "Convert", "NonConvert", "KanaMode"].includes(code) ? "jp" : null;
 }
-function creatureArt(index, hidden = false) {
+function creatureArt(index, hidden = false, level = 1) {
   const x = (index % 4) * 100 / 3, y = Math.floor(index / 4) * 50;
-  return `<span aria-hidden="true" class="island-creature monster-sprite${hidden ? " undiscovered" : ""}" style="background-position:${x}% ${y}%"></span>`;
+  return `<span aria-hidden="true" class="island-creature monster-sprite evolution-${typingEvolution(level)}${hidden ? " undiscovered" : ""}" style="background-position:${x}% ${y}%"></span>`;
 }
 function creatureBadges(index) {
   return `<span class="monster-type" style="--monster-accent:${CREATURES[index][2]}">${CREATURES[index][3]}</span><span class="monster-rarity rarity-${RARITIES[index]}">${"★".repeat(RARITIES[index] + 1)} ${RARITY_NAMES[RARITIES[index]]}</span>`;
 }
-function creatureCard(index, found, available) {
-  const [name, region, , , description] = CREATURES[index];
-  return `<button class="typing-guide-card ${found ? "caught" : ""} rarity-card-${RARITIES[index]}" type="button" data-stage="${index}" ${available ? "" : "disabled"} aria-label="${found ? name + "と もういちど あそぶ" : available ? "つぎの ぼうけん" : "まだ であっていない なかま"}"><span class="typing-guide-number">No.${String(index + 1).padStart(3, "0")} · ${found ? "GET!" : available ? "つぎは ここ" : region}</span>${creatureArt(index, !found)}<strong>${found ? name : "？？？"}</strong><span class="monster-card-badges">${creatureBadges(index)}</span><span>${found ? description : `${STEPS[index][1]}文字で であえるよ`}</span></button>`;
+function creatureCard(index, level, available, canGrow) {
+  const found = level > 0, name = typingCreatureName(index, level);
+  const [, region, , , description] = CREATURES[index];
+  const next = level < 3 ? `つぎの しんか：Lv.${Math.max(2, level + 1)}` : "さいしゅう しんか";
+  return `<button class="typing-guide-card ${found ? "caught" : ""} rarity-card-${RARITIES[index]}" type="button" data-stage="${index}" ${available ? "" : "disabled"} aria-label="${found ? name + "と もういちど あそぶ" : available ? "つぎの ぼうけん" : "まだ であっていない なかま"}"><span class="typing-guide-number">No.${String(index + 1).padStart(3, "0")} · ${found ? "Lv." + level : available ? "つぎは ここ" : region}</span>${creatureArt(index, !found, level)}<strong>${found ? name : "？？？"}</strong><span class="monster-card-badges">${creatureBadges(index)}</span><span>${found ? next : "10打で ゲット！"}</span><span class="monster-card-growth">${found ? canGrow ? "10打で レベルアップ" : "そろえたら しんかできるよ" : description}</span></button>`;
 }
 
 export function createTypingGame({ root, getData, saveData, getPlayerId, isActive }) {
@@ -54,39 +114,52 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
   function progress() {
     const data = getData();
     data.typingProgress ||= {};
-    const p = data.typingProgress[getPlayerId()] ||= { caught: [], session: null };
-    p.caught = [...new Set((Array.isArray(p.caught) ? p.caught : []).filter((n) => Number.isInteger(n) && n >= 0 && n < STEPS.length))];
-    return p;
+    const saved = data.typingProgress[getPlayerId()];
+    const p = data.typingProgress[getPlayerId()] = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : { caught: [], session: null };
+    return normalizeTypingProgress(p);
   }
   function persist() { progress().session = session; saveData(); }
-  function nextStage() { const caught = progress().caught; return STEPS.findIndex((_, i) => !caught.includes(i)); }
+  function nextStage() { return nextTypingStage(progress()); }
   function layout() { return getData().typingLayout === "us" ? "us" : getData().typingLayout === "jp" ? "jp" : detected || "jp"; }
   function open() {
     const p = progress();
     session = p.session;
     if (session && (!Number.isInteger(session.stage) || !STEPS[session.stage] || !Array.isArray(session.keys)
-      || session.keys.length !== STEPS[session.stage][1] || !session.keys.every((k) => STEPS[session.stage][0].includes(k))
+      || ![LEGACY_COUNTS[session.stage], TYPING_HITS].includes(session.keys.length)
+      || !session.keys.every((k) => typeof k === "string" && k.length === 1 && (p.caught.length === STEPS.length ? STEPS[STEPS.length - 1][0] : STEPS[session.stage][0]).includes(k))
       || !Number.isInteger(session.cursor) || session.cursor < 0 || session.cursor >= session.keys.length)) session = null;
-    stage = session ? session.stage : Math.max(0, nextStage());
+    if (session) {
+      session.round = p.caught.length === STEPS.length ? Math.max(2, typingRound(p)) : 1;
+      if (session.keys.length < TYPING_HITS) session.keys = makeTypingLesson(session.stage, Math.random, session.keys, session.round);
+      if (!Number.isSafeInteger(session.mistakes) || session.mistakes < 0) session.mistakes = 0;
+      session.version = 2;
+    }
+    stage = session ? session.stage : nextStage();
+    persist();
     running = false;
     render();
   }
   function render() {
-    const p = progress(), caught = p.caught.includes(stage), [keys, count] = STEPS[stage];
+    const p = progress(), caught = p.caught.includes(stage), [stageKeys, count] = STEPS[stage];
+    const level = p.captures[stage] || 0, name = typingCreatureName(stage, level), round = typingRound(p);
+    const keys = round >= 2 ? STEPS[STEPS.length - 1][0] : stageKeys;
+    const newKeys = [...keys].filter((k) => stage === 0 || !STEPS[stage - 1][0].includes(k));
     root.innerHTML = `
       <div class="typing-heading"><div><p class="eyebrow">TINY ISLAND · はじめての タイピング</p><h2>ことこと島の なかまさがし</h2><p>ゆっくりで だいじょうぶ。キーを おして、なかまに あおう。</p></div>
         <span class="typing-collection-count"><small>COLLECTION</small>なかま ${p.caught.length} / ${STEPS.length}</span></div>
+      <div class="typing-expedition"><strong><span class="typing-round-label">${round}周目</span> ${round === 1 ? "10打で モンスターを ゲット！" : "もういちど ゲットして、そだてよう！"}</strong><p>Lv.1 → 2回目で Lv.2に しんか → 3回目で Lv.3に さいしゅうしんか。${round === 1 ? "まずは12ひきを あつめよう。" : "すきな 子を ずかんから えらんでも OK！"}</p></div>
       <div class="typing-adventure">
         <div class="typing-scene" data-region="${Math.floor(stage / 3)}">
           <div class="typing-scene-top"><span>${CREATURES[stage][1]} · ${stage + 1} / ${STEPS.length}</span><span>じかんせいげん なし</span></div>
-          <div class="monster-encounter"><span class="monster-encounter-label">${caught ? "YOUR PARTNER" : "NEW ENCOUNTER"}</span><strong>${CREATURES[stage][0]}</strong><span class="monster-encounter-badges">${creatureBadges(stage)}</span></div><div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
-          <div class="typing-creature-wrap"><span class="monster-platform" aria-hidden="true"></span>${creatureArt(stage)}<span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div>
-          <div class="typing-scene-caption">${caught ? CREATURES[stage][0] + "と もういちど あそぼう" : "やせいの " + CREATURES[stage][0] + "が あらわれた！"}</div>
+          <div class="monster-encounter"><span class="monster-encounter-label">${caught ? "YOUR PARTNER" : "NEW ENCOUNTER"}</span><strong>${name} ${caught ? `<small>Lv.${level}</small>` : ""}</strong><span class="monster-encounter-badges">${creatureBadges(stage)}</span></div><div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
+          <div class="typing-creature-wrap"><span class="monster-platform" aria-hidden="true"></span>${creatureArt(stage, false, level)}<span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div>
+          <div class="typing-scene-caption">${caught ? name + "と もういちど あそぼう" : "やせいの " + name + "が あらわれた！"}</div>
           <div class="typing-trail" aria-label="ぼうけんの すすみぐあい">${Array.from({ length: count }, (_, i) => `<span data-step="${i}">✦</span>`).join("")}</div>
         </div>
         <div class="typing-controls">
-          <p class="eyebrow">ステップ ${stage + 1} · ${count}文字で なかまに</p>
-          <h3>${stage % 3 === 0 ? "あたらしい キー" : "おぼえた キーで あそぼう"} <span class="typing-key-list">${[...keys].map(displayKey).join(" · ")}</span></h3>
+          <p class="eyebrow">ステップ ${stage + 1} · ${count}打で ${caught ? round > 1 ? "レベルアップ" : "れんしゅう" : "ゲット"}</p>
+          <h3>${round === 1 && newKeys.length ? "あたらしい キーも まぜよう" : "ゆびを かえて おしてみよう"} <span class="typing-key-list">${[...keys].map(displayKey).join(" · ")}</span></h3>
+          <p class="typing-pattern-note">左右を こうごに。おなじ キーは つづかないよ。</p>
           <div class="typing-prompt" tabindex="-1" aria-label="ここで キーボードを おしてね"><span class="typing-next-key">${displayKey(session ? session.keys[session.cursor] : keys[0])}</span><span class="typing-key-caption">じゅんびは いい？</span></div>
           <p class="typing-feedback" role="status" aria-live="polite">FとJの でっぱりに、ひとさしゆびを おこう。</p>
           <div class="typing-actions"><button type="button" class="primary-button" data-action="start">${session ? "つづきから" : "ぼうけんに でる"}</button><button type="button" class="secondary-button" data-action="pause" hidden>ひとやすみ</button></div>
@@ -101,8 +174,8 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
         }).join("")}</div>`).join("")}</div>
         <p class="typing-small">色が ついた ゆびで おそう。F・Jに もどると、つぎも みつけやすいよ。</p>
       </div>
-      <section class="typing-field-guide" aria-labelledby="typingGuideTitle"><div class="typing-guide-heading"><h3 id="typingGuideTitle">モンスターずかん <small>MONSTER DEX</small></h3><span>みつけた 子の ボタンで、もういちど あそべるよ</span></div>
-        <div class="typing-guide-grid">${CREATURES.map((_, i) => creatureCard(i, p.caught.includes(i), p.caught.includes(i) || i === nextStage())).join("")}</div>
+      <section class="typing-field-guide" aria-labelledby="typingGuideTitle"><div class="typing-guide-heading"><h3 id="typingGuideTitle">モンスターずかん <small>MONSTER DEX</small></h3><span>${round === 1 ? "12ひき そろえると、そだてる ぼうけんが はじまるよ" : "同じ 子を ゲットすると レベルアップ！"}</span></div>
+        <div class="typing-guide-grid">${CREATURES.map((_, i) => creatureCard(i, p.captures[i] || 0, p.caught.includes(i) || i === nextStage(), round > 1)).join("")}</div>
       </section>`;
     $("[data-layout]").value = getData().typingLayout || "auto";
     renderKeyboard();
@@ -146,7 +219,9 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     highlight();
   }
   function start() {
-    session ||= { stage, keys: makeTypingLesson(stage), cursor: 0, mistakes: 0 };
+    if (running) return;
+    const round = typingRound(progress());
+    session ||= { version: 2, stage, round, keys: makeTypingLesson(stage, Math.random, [], round), cursor: 0, mistakes: 0 };
     running = true;
     persist();
     $("[data-action=start]").hidden = true;
@@ -165,34 +240,23 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
   }
   function finish() {
     running = false;
-    const p = progress(), first = !p.caught.includes(stage), mistakes = session.mistakes;
-    if (first) p.caught.push(stage);
-    session = null;
-    persist();
-    $(".typing-adventure").classList.add("typing-success");
-    $(".typing-next-key").textContent = "✦";
-    $(".typing-key-caption").textContent = first ? "ゲット！ ずかんに とうろく！" : "また あそべたね！";
-    $(".typing-feedback").textContent = `${CREATURES[stage][0]}と なかまに なった！ ${mistakes === 0 ? "ぜんぶ いっかいで おせたね。" : "さいごまで がんばったね。"}`;
-    $(".typing-scene-caption").textContent = CREATURES[stage][0];
+    const p = progress(), mistakes = session.mistakes;
+    const result = awardTypingCapture(p, stage);
+    session = null; persist(); render();
+    const name = typingCreatureName(stage, result.level);
+    $(".typing-adventure").classList.add(result.evolved ? "typing-evolution" : "typing-success");
+    $(".typing-next-key").textContent = result.evolved ? "✧" : "✦";
+    $(".typing-key-caption").textContent = result.evolved ? "おめでとう！ しんかした！" : result.first ? "ゲット！ ずかんに とうろく！" : result.grows ? "レベルアップ！" : "れんしゅう できたね！";
+    $(".typing-feedback").textContent = result.evolved
+      ? `${typingCreatureName(stage, result.previousLevel)}は ${name}に しんかした！ Lv.${result.level}`
+      : result.first ? `${name}を ゲット！ Lv.1。${mistakes === 0 ? "10打 ぜんぶ いっかいで おせたね。" : "さいごまで がんばったね。"}`
+        : result.grows ? `${name}が Lv.${result.level}に なった！` : "12ひき あつめると、同じ 子を ゲットして そだてられるよ。";
+    $(".typing-scene-caption").textContent = `${name} · Lv.${result.level}${result.evolved ? typingEvolution(result.level) === 2 ? " · さいしゅうしんか！" : " · しんか！" : ""}`;
     root.querySelectorAll("[data-step]").forEach((el) => el.classList.add("done"));
-    $(".typing-collection-count").innerHTML = `<small>COLLECTION</small>なかま ${p.caught.length} / ${STEPS.length}`;
-    $("[data-action=pause]").hidden = true;
     const button = $("[data-action=start]");
-    button.hidden = false;
     button.dataset.action = "next";
-    button.textContent = nextStage() < 0 ? "ずかんを みよう" : "つぎの ぼうけんへ";
-    highlight();
-    // Refresh collection without replacing the result or moving keyboard focus.
-    const temp = document.createElement("div");
-    temp.innerHTML = creatureCard(stage, true, true);
-    $(`[data-stage="${stage}"]`).replaceWith(temp.firstElementChild);
-    const next = nextStage();
-    if (next >= 0) {
-      const card = $(`[data-stage="${next}"]`);
-      card.disabled = false;
-      card.setAttribute("aria-label", "つぎの ぼうけん");
-      card.querySelector(".typing-guide-number").textContent = `No.${String(next + 1).padStart(3, "0")} · つぎは ここ`;
-    } else $(".typing-scene-caption").textContent = "12ひき みんなと なかまに なった！";
+    button.textContent = result.first && p.caught.length === STEPS.length ? "2周目の ぼうけんへ" : "つぎの ぼうけんへ";
+    $(".typing-prompt").focus({ preventScroll: true });
   }
   root.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -200,12 +264,13 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     if (button.dataset.action === "start") start();
     else if (button.dataset.action === "pause") pause();
     else if (button.dataset.action === "next") {
-      stage = Math.max(0, nextStage()); render();
-      if (nextStage() < 0) $(".typing-field-guide").scrollIntoView({ behavior: "smooth", block: "start" });
-      else $("[data-action=start]").focus({ preventScroll: true });
+      stage = nextStage(); render();
+      $("[data-action=start]").focus({ preventScroll: true });
     } else if (button.dataset.stage !== undefined) {
       if (running || session) { $(".typing-feedback").textContent = "いまの ぼうけんを おえてから、あそぼう。"; return; }
-      stage = Number(button.dataset.stage); render(); $("[data-action=start]").focus({ preventScroll: true });
+      const selected = Number(button.dataset.stage);
+      if (!Number.isInteger(selected) || !STEPS[selected] || (!progress().caught.includes(selected) && selected !== nextStage())) return;
+      stage = selected; render(); $("[data-action=start]").focus({ preventScroll: true });
     }
   });
   root.addEventListener("change", (event) => {
