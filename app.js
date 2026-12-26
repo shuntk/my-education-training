@@ -1,5 +1,6 @@
-import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=39";
-import { writingWeakCharacters } from "./handwriting-data.js?v=39";
+import { kanjiLevel, kanjiQuestions } from "./kanji-data.js?v=40";
+import { writingWeakCharacters } from "./handwriting-data.js?v=40";
+import { createTypingGame } from "./typing.js?v=40";
 
 const QUESTIONS_PER_RUN = 10;
 const KANJI_QUESTIONS_PER_RUN = 20;
@@ -38,6 +39,7 @@ const multiplicationChants = {
 };
 let handwritingGame;
 let handwritingImport;
+let typingGame;
 const STORAGE_KEY = "math10-progress-v1";
 const levels = [
   ...[2, 3, 5].map((table) => ({
@@ -182,6 +184,7 @@ const screens = {
   reaction: document.querySelector("#reactionScreen"),
   sequence: document.querySelector("#sequenceScreen"),
   flash: document.querySelector("#flashScreen"),
+  typing: document.querySelector("#typingScreen"),
   quiz: document.querySelector("#quizScreen"),
   result: document.querySelector("#resultScreen"),
   ranking: document.querySelector("#rankingScreen"),
@@ -289,6 +292,12 @@ function init() {
   resetSequenceGame();
   resetFlashGame();
   wireEvents();
+  typingGame = createTypingGame({
+    root: screens.typing, getData: () => state.data, saveData,
+    getPlayerId: () => state.data.currentPlayerId,
+    isActive: () => state.screen === "typing",
+  });
+  document.querySelector("#openTypingButton").addEventListener("click", () => showScreen("typing"));
   renderRanking();
 
   if ("serviceWorker" in navigator) {
@@ -534,7 +543,7 @@ async function openHandwriting(mode) {
   }
   screens.writing.setAttribute("aria-busy", "true");
   try {
-    handwritingImport ||= import("./handwriting.js?v=39").catch((error) => { handwritingImport=null; throw error; });
+    handwritingImport ||= import("./handwriting.js?v=40").catch((error) => { handwritingImport=null; throw error; });
     const { createHandwritingGame } = await handwritingImport;
     if (state.screen !== "writing") return;
     handwritingGame ||= createHandwritingGame({
@@ -2331,6 +2340,7 @@ function goBack() {
 }
 
 function showScreen(name, { remember = true } = {}) {
+  if (state.screen === "typing" && name !== "typing") typingGame?.leave();
   if (state.screen === "writing" && name !== "writing") handwritingGame?.pause();
   if (remember && name !== state.screen) {
     if (name === "home") {
@@ -2379,6 +2389,7 @@ function showScreen(name, { remember = true } = {}) {
     screen.classList.toggle("active", key === name);
   });
   document.body.classList.toggle("quiz-active", name === "quiz");
+  document.body.classList.toggle("typing-active", name === "typing");
   document.body.classList.toggle("kanji-active", name === "quiz" && state.mode === "kanji");
   const labels = {
     home: ["まなびトレーニング", "きょうのチャレンジ"],
@@ -2392,6 +2403,7 @@ function showScreen(name, { remember = true } = {}) {
     reaction: ["反射タップ", "光ったマスをタップ"],
     sequence: ["順番記憶", "光った順番を覚える"],
     flash: ["フラッシュ記憶", "一瞬の数字を覚える"],
+    typing: ["キーボード・初級", "ことこと島の なかまさがし"],
     quiz: ["1・2年生のさんすう", "さんすう10もんチャレンジ"],
     result: ["1・2年生のさんすう", "できた！"],
     ranking: ["きろく", "ランキング"],
@@ -2405,6 +2417,7 @@ function showScreen(name, { remember = true } = {}) {
   if (name === "writingHome") renderWritingHome();
   if (name === "katakanaHome") renderKatakanaHome();
   if (name === "writing") handwritingGame?.resume();
+  if (name === "typing") typingGame?.open();
 }
 
 function celebrate() {

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffd56a" />
     <title>まなびトレーニング</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="stylesheet" href="./styles.css?v=39" />
+    <link rel="stylesheet" href="./styles.css?v=40" />
   </head>
   <body>
     <div class="app-shell">
@@ -64,6 +64,11 @@
           </div>
 
           <div class="mode-choice-grid" aria-label="モード選択">
+            <button class="mode-choice-card typing-choice" id="openTypingButton" type="button">
+              <span class="mode-choice-icon" aria-hidden="true">F J</span>
+              <strong>タイピングの ぼうけん</strong>
+              <span>まずは2文字から。キーを おぼえて、ふしぎな なかまを あつめよう。</span>
+            </button>
             <button class="mode-choice-card math-choice" id="openMathButton" type="button">
               <span class="mode-choice-icon" aria-hidden="true">＋</span>
               <strong>1・2年生のさんすう</strong>
@@ -110,6 +115,8 @@
             </ul>
           </section>
         </section>
+
+        <section class="screen" id="typingScreen" aria-label="タイピングの ぼうけん"></section>
 
         <section class="screen" id="mathHomeScreen" aria-labelledby="mathHomeTitle">
           <div class="section-heading">
@@ -379,6 +386,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=39" type="module"></script>
+    <script src="./app.js?v=40" type="module"></script>
   </body>
 </html>
