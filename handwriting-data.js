@@ -1,4 +1,4 @@
-import { kanjiQuestions } from "./kanji-data.js?v=43";
+import { kanjiQuestions } from "./kanji-data.js?v=44";
 
 export const writingLevelId = (mode) => mode.startsWith("katakana-")
   ? `katakana-handwriting-${mode.slice(9)}-46-10` : `kanji-handwriting-${mode}-grade-one-10`;
