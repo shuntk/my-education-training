@@ -52,7 +52,7 @@ assert.equal(data.typingProgress.one.caught.length, 0, 'leaving must pause');
 game.open(); click('start'); press('j');
 assert.deepEqual(data.typingProgress.one.caught, [0]);
 assert.equal(data.typingProgress.one.session, null);
-assert.match(node('.typing-feedback').textContent, /わたぽこ/);
+assert.match(node('.typing-feedback').textContent, /リフミィ/);
 // A second player starts independently; restoring the first player's session does not reroll it.
 player = 'two'; game.open(); click('start'); press('f');
 assert.equal(data.typingProgress.two.session.cursor, 1);
@@ -86,5 +86,14 @@ active = false; press('j'); active = true;
 assert.equal(data.typingProgress.two.session.cursor, 1, 'inactive screen ignores keys');
 press('j');
 assert.deepEqual(data.typingProgress.two.caught, [0]);
+// Existing v40 collection/session data uses stable numeric IDs after the art/name update.
+data.typingProgress.legacy = { caught: [0, 2, 7], session: { stage: 3, keys: ['d', 'k'], cursor: 1, mistakes: 0 } };
+player = 'legacy'; game.open();
+assert.match(root.html, /ステップ 4/);
+assert.match(root.html, /リフミィ/);
+assert.match(root.html, /No.008/);
+click('start'); press('k');
+assert.deepEqual(data.typingProgress.legacy.caught, [0, 2, 7, 3]);
+assert.equal(data.typingProgress.legacy.session, null);
 assert.ok(saves > 10);
 console.log('PASS: gentle curriculum, layout evidence, wrong-key retry, repeat/IME/shortcut guards, pause/resume, player separation, all 12 companions and duplicate-free replay.');
