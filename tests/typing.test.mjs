@@ -17,83 +17,174 @@ function element() {
 }
 const document = { hidden: false, createElement: element, addEventListener: (type, fn) => { listeners[type] = fn; } };
 const window = { addEventListener: (type, fn) => { windowListeners[type] = fn; } };
-const { createTypingGame, makeTypingLesson, recognizeTypingLayout } = new Function('document', 'window', `${source}\nreturn { createTypingGame, makeTypingLesson, recognizeTypingLayout };`)(document, window);
-assert.deepEqual(makeTypingLesson(0), ['f', 'j']);
-assert.deepEqual(makeTypingLesson(3), ['d', 'k']);
-assert.deepEqual(makeTypingLesson(6), ['s', 'l']);
-assert.deepEqual(makeTypingLesson(9), ['a', ';']);
-for (const [stage, length] of [[0, 2], [1, 3], [2, 5], [3, 2], [8, 8], [9, 2], [11, 8]]) {
-  assert.equal(makeTypingLesson(stage).length, length);
+const api = new Function('document', 'window', `${source}\nreturn { createTypingGame, makeTypingLesson, recognizeTypingLayout, normalizeTypingProgress, typingRound, nextTypingStage, awardTypingCapture, typingEvolution, typingCreatureName };`)(document, window);
+const { createTypingGame, makeTypingLesson, recognizeTypingLayout, normalizeTypingProgress, typingRound, nextTypingStage, typingEvolution, typingCreatureName } = api;
+
+// Exercise varied seeds, including constant extreme inputs, rather than a single lucky shuffle.
+let seed = 1947;
+const seeded = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const pools = ['fj', 'fjdk', 'fjdk', 'fjdksl', 'fjdksl', 'fjdksl', ...Array(6).fill('fjdksla;')];
+const left = key => 'asdf'.includes(key);
+for (let stage = 0; stage < 12; stage++) {
+  for (const random of [() => 0, () => .999999, ...Array(30).fill(seeded)]) {
+    const keys = makeTypingLesson(stage, random);
+    assert.equal(keys.length, 10, 'every new encounter requires ten correct keystrokes');
+    assert.ok(keys.every(key => pools[stage].includes(key)), 'only unlocked home-row keys');
+    assert.equal(keys.filter(left).length, 5, 'five presses per hand');
+    for (let i = 1; i < keys.length; i++) {
+      assert.notEqual(keys[i], keys[i - 1], 'no consecutive duplicate key');
+      assert.notEqual(left(keys[i]), left(keys[i - 1]), 'alternate hands');
+      if (i >= 2 && pools[stage].length > 2) assert.notEqual(keys[i], keys[i - 2], 'change fingers on the same hand');
+    }
+    const usage = [...pools[stage]].map(key => keys.filter(k => k === key).length);
+    assert.ok(usage.every(n => n > 0), 'every unlocked finger participates');
+    assert.ok(Math.max(...usage) - Math.min(...usage) <= 1, 'key usage is balanced');
+  }
 }
-assert.equal(recognizeTypingLayout('KeyF'), null, 'shared letter keys must not guess US or JP');
+for (let stage=0; stage<12; stage++) {
+  const keys=makeTypingLesson(stage, seeded, [], 2);
+  assert.equal(new Set(keys).size, 8, 'every repeat encounter uses all learned keys');
+  assert.equal(keys.filter(left).length, 5);
+  for(let i=1;i<keys.length;i++) assert.notEqual(keys[i],keys[i-1]);
+}
+assert.equal(recognizeTypingLayout('KeyF'), null);
 assert.equal(recognizeTypingLayout('IntlRo'), 'jp');
 assert.equal(recognizeTypingLayout('Convert'), 'jp');
+assert.deepEqual([0, 1, 2, 3, 4, 100].map(typingEvolution), [0, 0, 1, 2, 2, 2]);
+assert.equal(new Set(Array.from({ length: 12 }, (_, i) => [1, 2, 3].map(l => typingCreatureName(i, l))).flat()).size, 36, 'each form has its own name');
+const normalized = normalizeTypingProgress({ caught: [0, 0, 12, -1, '4'], captures: { 2: 3, 4: NaN, 6: -1 } });
+assert.deepEqual(normalized.caught, [0, 2]);
+assert.deepEqual(normalized.captures, { 0: 1, 2: 3 });
+assert.equal(typingRound(normalized), 1);
+assert.equal(nextTypingStage(normalized), 1);
+
 let player = 'one', active = true, saves = 0;
 const data = { records: [{ score: 10 }] }, root = element();
 const game = createTypingGame({ root, getData: () => data, saveData: () => saves++, getPlayerId: () => player, isActive: () => active });
+const p = () => data.typingProgress[player];
 const node = selector => root.querySelector(selector);
 function click(action) { root.click({ target: { closest: () => ({ dataset: { action } }) } }); }
+function choose(stage) { root.click({ target: { closest: () => ({ dataset: { stage: String(stage) } }) } }); }
 function press(key, overrides = {}) {
   listeners.keydown({ key, code: `Key${key.toUpperCase()}`, target: { closest: () => null }, preventDefault() {}, ...overrides });
 }
+function finishCurrent() { for (const key of p().session.keys.slice(p().session.cursor)) press(key); }
+function playNext() { click('next'); click('start'); finishCurrent(); }
+
 game.open(); click('start');
-assert.deepEqual(data.typingProgress.one.session.keys, ['f', 'j']);
+assert.equal(p().session.keys.length, 10);
 press('x');
-assert.equal(data.typingProgress.one.session.cursor, 0);
-assert.equal(data.typingProgress.one.session.mistakes, 1);
-press('f', { repeat: true });
-press('f', { ctrlKey: true });
-press('f', { isComposing: true });
-assert.equal(data.typingProgress.one.session.cursor, 0, 'repeat, shortcuts and IME must not answer');
-press('F');
-assert.equal(data.typingProgress.one.session.cursor, 1, 'caps lock is accepted');
-game.leave(); press('j');
-assert.equal(data.typingProgress.one.caught.length, 0, 'leaving must pause');
-game.open(); click('start'); press('j');
-assert.deepEqual(data.typingProgress.one.caught, [0]);
-assert.equal(data.typingProgress.one.session, null);
+assert.equal(p().session.cursor, 0);
+assert.equal(p().session.mistakes, 1);
+const firstKey = p().session.keys[0];
+for (const overrides of [{ repeat: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) press(firstKey, overrides);
+assert.equal(p().session.cursor, 0, 'repeat, shortcuts and IME must not answer');
+press(firstKey.toUpperCase());
+assert.equal(p().session.cursor, 1, 'caps lock is accepted');
+game.leave(); press(p().session.keys[1]);
+assert.equal(p().session.cursor, 1, 'leaving pauses');
+const storedKeys = [...p().session.keys];
+data.typingProgress[player] = JSON.parse(JSON.stringify(p()));
+game.open(); click('start');
+assert.deepEqual(p().session.keys, storedKeys, 'reload must not reroll');
+for (const key of storedKeys.slice(1, 9)) press(key);
+assert.equal(p().session.cursor, 9);
+assert.equal(p().caught.length, 0, 'nine keystrokes do not capture');
+press(storedKeys[9]);
+assert.deepEqual(p().caught, [0]);
+assert.equal(p().captures[0], 1);
+assert.equal(p().session, null);
 assert.match(node('.typing-feedback').textContent, /リフミィ/);
-// A second player starts independently; restoring the first player's session does not reroll it.
-player = 'two'; game.open(); click('start'); press('f');
-assert.equal(data.typingProgress.two.session.cursor, 1);
-player = 'one'; game.open();
-assert.match(root.html, /ステップ 2/);
-click('start');
-const sequence = [...data.typingProgress.one.session.keys];
+press(storedKeys[9]);
+assert.equal(p().captures[0], 1, 'duplicate events after finish do not award again');
+
+// Before the full first lap, replay is practice only, so it cannot bypass collecting.
+choose(0); click('start'); finishCurrent();
+assert.equal(p().captures[0], 1);
+assert.match(node('.typing-feedback').textContent, /12ひき/);
+choose(11); click('start');
+assert.notEqual(p().session.stage, 11, 'locked cards cannot start');
+// Pause the valid practice started above, then complete it without another reward.
+windowListeners.blur(); press(p().session.keys[0]);
+assert.equal(p().session.cursor, 0);
+click('start'); finishCurrent();
+for (let stage = 1; stage < 12; stage++) playNext();
+assert.equal(p().caught.length, 12);
+assert.deepEqual(Object.values(p().captures), Array(12).fill(1));
+assert.equal(typingRound(p()), 2);
+assert.equal(nextTypingStage(p()), 0);
+assert.match(node('[data-action=start]').textContent, /2周目/);
+
+// Second lap mixes all eight learned keys, even for the first companion.
+click('next'); click('start');
+assert.equal(p().session.round, 2);
+assert.equal(new Set(p().session.keys).size, 8);
+const secondLapKeys = [...p().session.keys];
 game.leave(); game.open(); click('start');
-assert.deepEqual(data.typingProgress.one.session.keys, sequence);
-windowListeners.blur(); press(sequence[0]);
-assert.equal(data.typingProgress.one.session.cursor, 0, 'losing window focus pauses');
-click('start');
-for (const key of sequence) press(key);
-assert.deepEqual(data.typingProgress.one.caught, [0, 1]);
-// Finish all remaining lessons and verify collection completion, including semicolon.
-for (let stage = 2; stage < 12; stage++) {
-  click('next'); click('start');
-  const keys = [...data.typingProgress.one.session.keys];
-  for (const key of keys) press(key);
-}
-assert.equal(data.typingProgress.one.caught.length, 12);
-click('next');
-assert.match(root.html, /なかま 12 \/ 12/);
-assert.deepEqual(data.records, [{ score: 10 }], 'typing does not alter quiz records');
-// Replay is allowed, but never duplicates collection entries.
-root.click({ target: { closest: () => ({ dataset: { stage: '0' } }) } });
-click('start'); press('f'); press('j');
-assert.equal(data.typingProgress.one.caught.length, 12);
+assert.deepEqual(p().session.keys, secondLapKeys, 'full-key second-lap sessions survive reload');
+finishCurrent();
+assert.equal(p().captures[0], 2);
+assert.match(node('.typing-feedback').textContent, /リフリアに しんか/);
+assert.ok(node('.typing-adventure').classList.contains('typing-evolution'));
+assert.match(root.html, /evolution-1/);
+assert.equal(nextTypingStage(p()), 1);
+for (let stage = 1; stage < 12; stage++) playNext();
+assert.deepEqual(Object.values(p().captures), Array(12).fill(2));
+assert.equal(typingRound(p()), 3);
+// Third encounter evolves to a distinct final form, later levels keep that form.
+playNext();
+assert.equal(p().captures[0], 3);
+assert.match(node('.typing-feedback').textContent, /ヴェルリーフに しんか/);
+assert.match(root.html, /evolution-2/);
+assert.match(node('.typing-scene-caption').textContent, /さいしゅうしんか/);
+choose(0); click('start'); finishCurrent();
+assert.equal(p().captures[0], 4);
+assert.match(node('.typing-feedback').textContent, /Lv.4/);
+assert.match(root.html, /evolution-2/);
+assert.equal(p().caught.length, 12, 'evolution does not duplicate collection entries');
+assert.deepEqual(data.records, [{ score: 10 }], 'quiz records are untouched');
+
+// A second player has independent sessions, captures, and growth.
 player = 'two'; game.open(); click('start');
-active = false; press('j'); active = true;
-assert.equal(data.typingProgress.two.session.cursor, 1, 'inactive screen ignores keys');
-press('j');
-assert.deepEqual(data.typingProgress.two.caught, [0]);
-// Existing v40 collection/session data uses stable numeric IDs after the art/name update.
-data.typingProgress.legacy = { caught: [0, 2, 7], session: { stage: 3, keys: ['d', 'k'], cursor: 1, mistakes: 0 } };
-player = 'legacy'; game.open();
-assert.match(root.html, /ステップ 4/);
-assert.match(root.html, /リフミィ/);
-assert.match(root.html, /No.008/);
-click('start'); press('k');
-assert.deepEqual(data.typingProgress.legacy.caught, [0, 2, 7, 3]);
-assert.equal(data.typingProgress.legacy.session, null);
-assert.ok(saves > 10);
-console.log('PASS: gentle curriculum, layout evidence, wrong-key retry, repeat/IME/shortcut guards, pause/resume, player separation, all 12 companions and duplicate-free replay.');
+const twoKey = p().session.keys[0]; active = false; press(twoKey); active = true;
+assert.equal(p().session.cursor, 0);
+press(twoKey); assert.equal(p().session.cursor, 1);
+assert.equal(p().caught.length, 0);
+assert.equal(data.typingProgress.one.captures[0], 4);
+game.leave(); game.open(); click('start'); finishCurrent();
+assert.equal(p().captures[0], 1);
+
+// Old short sessions retain all answered and pending keys and extend to ten.
+const oldCounts = [2, 3, 5, 2, 3, 5, 2, 5, 8, 2, 5, 8];
+const oldPools = ['fj', 'fj', 'fj', 'dk', 'fjdk', 'fjdk', 'sl', 'fjdksl', 'fjdksl', 'a;', 'fjdksla;', 'fjdksla;'];
+for (let stage = 0; stage < 12; stage++) {
+  const oldKeys = Array.from({ length: oldCounts[stage] }, (_, i) => oldPools[stage][i % oldPools[stage].length]);
+  player = 'legacy-' + stage;
+  data.typingProgress[player] = { caught: [0, 2, 7], session: { stage, keys: [...oldKeys], cursor: 1, mistakes: 2 } };
+  game.open();
+  assert.equal(p().session.keys.length, 10);
+  assert.deepEqual(p().session.keys.slice(0, oldKeys.length), oldKeys);
+  assert.equal(p().session.cursor, 1);
+  assert.equal(p().session.mistakes, 2);
+  const migrated = [...p().session.keys]; game.open();
+  assert.deepEqual(p().session.keys, migrated, 'migration is idempotent');
+  assert.equal(p().captures[0], 1);
+  click('start'); finishCurrent();
+  assert.ok(p().caught.includes(stage));
+  assert.equal(p().captures[stage], 1);
+}
+player = 'legacy-full';
+data.typingProgress[player] = { caught: Array.from({ length: 12 }, (_, i) => i), session: null };
+game.open();
+assert.equal(typingRound(p()), 2, 'old complete collections enter round two');
+assert.equal(p().captures[0], 1);
+click('start'); finishCurrent();
+assert.equal(p().captures[0], 2);
+assert.match(node('.typing-feedback').textContent, /リフリアに しんか/);
+const grown = JSON.parse(JSON.stringify(p())); game.open();
+assert.deepEqual(p().captures, grown.captures, 'opening the screen never awards a capture');
+player = 'invalid';
+data.typingProgress[player] = { caught: [], session: { stage: 0, keys: ['invalid'], cursor: 0 } };
+game.open(); assert.equal(p().session, null, 'invalid sessions are discarded without awarding');
+assert.ok(saves > 100);
+console.log('PASS: ten balanced alternating keystrokes, no repeated keys, guards, resume, ten-hit capture, three laps, level-up and two real evolution forms, practice rules, player separation and old save migration.');
