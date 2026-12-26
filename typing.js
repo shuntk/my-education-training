@@ -1,18 +1,20 @@
-// Original island creatures. No external images, audio, or character assets.
+// Original island creatures with an in-repository generated sprite atlas; no external runtime requests.
 const CREATURES = [
-  ["わたぽこ", "くさはら", "#b8e3c5", "sprout", "あたまの めで、かぜの むきを しらべるよ。"],
-  ["たねころ", "くさはら", "#f1cc8a", "seed", "あるくたびに、ちいさな たねを まくよ。"],
-  ["はなほわ", "くさはら", "#f6b4c8", "flower", "うれしいと はなが ひらくよ。"],
-  ["しずもこ", "みずべ", "#a1d9e9", "drop", "あさつゆを あつめて、くさに とどけるよ。"],
-  ["うきまる", "みずべ", "#b9d5f1", "cloud", "みずの うえで、ぷかぷか おひるね。"],
-  ["なみりん", "みずべ", "#a6e0d8", "wave", "おなかの もようで、なみを つくるよ。"],
-  ["こけむく", "こかげの もり", "#b4ce91", "sprout", "もりの ふかふかした ばしょが だいすき。"],
-  ["ほしぐり", "こかげの もり", "#d4b9e8", "star", "よるになると、あたまが ほんのり ひかるよ。"],
-  ["あかりこ", "こかげの もり", "#f5c986", "lantern", "まいごに なった なかまを てらすよ。"],
-  ["ゆきぽふ", "そらの おか", "#c6dfed", "cloud", "くもに まぎれて、かくれんぼ。"],
-  ["そらつぶ", "そらの おか", "#c9c3ed", "drop", "あめあがりの そらを おさんぽするよ。"],
-  ["にじもこ", "そらの おか", "#f0bdc6", "flower", "なかまが あつまると、にじの はなが さくよ。"],
+  ["リフミィ", "くさはら", "#86ca9b", "くさ", "大きな はっぱの みみで、かぜの こえを きくよ。"],
+  ["コノマル", "くさはら", "#ddb572", "つち", "かたい たねの よろいで、なかまを まもるよ。"],
+  ["ハナピィ", "くさはら", "#eb9cba", "はな", "はなの はねで とぶと、あまい かおりが ひろがるよ。"],
+  ["ミズリス", "みずべ", "#72c4d9", "みず", "ひれの しっぽで、すいすい およぐのが とくい。"],
+  ["ホシエイ", "みずべ", "#8cafe3", "みず", "ほしの もようが ひかる、みずべの ちいさな たんけんか。"],
+  ["ナミツノ", "みずべ", "#76c9bc", "みず・いわ", "さんごの つのと、なみの たてがみが じまん。"],
+  ["モスガル", "こかげの もり", "#a5bb76", "くさ・つち", "こけの よろいを まとった、たよりに なる もりの ばんにん。"],
+  ["ヨルバネ", "こかげの もり", "#b29cda", "よる", "ほしもようの はねを ひろげ、よるの もりを とぶよ。"],
+  ["トモリオン", "こかげの もり", "#eac06c", "ひかり", "おしりの あかりで、くらい もりの みちを てらすよ。"],
+  ["ユキルン", "そらの おか", "#b0d9eb", "こおり", "こおりの あしで ゆきを かける、ふわふわの こねこ。"],
+  ["ライフウ", "そらの おか", "#a39edb", "かぜ", "あらしの そらを かけぬける、するどい めの もちぬし。"],
+  ["セレスティア", "そらの おか", "#d9b5d2", "そら・ひかり", "にじいろの はねを もつ、そらの おかの でんせつ。"],
 ];
+const RARITIES = [0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 2, 3];
+const RARITY_NAMES = ["なかま", "レア", "スーパーレア", "でんせつ"];
 const STEPS = [
   ["fj", 2], ["fj", 3], ["fj", 5],
   ["dk", 2], ["fjdk", 3], ["fjdk", 5],
@@ -35,28 +37,15 @@ export function recognizeTypingLayout(code) {
   return ["IntlYen", "IntlRo", "Convert", "NonConvert", "KanaMode"].includes(code) ? "jp" : null;
 }
 function creatureArt(index, hidden = false) {
-  const [, , color, shape] = CREATURES[index];
-  const crowns = {
-    sprout: '<path d="M80 48Q53 15 43 31Q43 49 80 48Q88 16 110 24Q116 42 80 48" fill="#51886a"/>',
-    seed: '<path d="M58 40Q80 4 102 40" fill="#ad8052"/><path d="M80 31V17" stroke="#6b6945" stroke-width="5"/>',
-    flower: '<g fill="#e27498"><circle cx="80" cy="25" r="13"/><circle cx="65" cy="38" r="13"/><circle cx="95" cy="38" r="13"/></g><circle cx="80" cy="37" r="9" fill="#ffe7a4"/>',
-    drop: '<path d="M80 10Q49 42 80 48Q111 42 80 10" fill="#689cce"/>',
-    cloud: '<path d="M48 43Q38 22 60 24Q72 1 88 23Q115 14 114 43" fill="#f5fafc"/>',
-    wave: '<path d="M49 40Q63 16 80 34T112 30" fill="none" stroke="#459d99" stroke-width="10" stroke-linecap="round"/>',
-    star: '<path d="M80 8L87 25L106 27L92 40L96 58L80 48L64 58L68 40L54 27L73 25Z" fill="#ffe6a0"/>',
-    lantern: '<path d="M80 43V19Q89 10 96 19" fill="none" stroke="#83644f" stroke-width="5"/><circle cx="98" cy="24" r="11" fill="#ffeb98"/>',
-  };
-  return `<svg viewBox="0 0 160 150" aria-hidden="true" class="island-creature${hidden ? " undiscovered" : ""}">
-    <ellipse cx="80" cy="137" rx="44" ry="7" fill="#243c4420"/>
-    <g stroke="#405650" stroke-width="3" stroke-linejoin="round">
-    <ellipse cx="54" cy="126" rx="16" ry="9" fill="${color}"/><ellipse cx="106" cy="126" rx="16" ry="9" fill="${color}"/>
-    <path d="M32 90Q24 47 80 41Q136 47 128 90L123 111Q115 132 80 131Q45 132 37 111Z" fill="${color}"/>
-    </g>${crowns[shape]}
-    <ellipse cx="80" cy="110" rx="23" ry="13" fill="#fff9"/>
-    <circle cx="60" cy="83" r="4" fill="#344b49"/><circle cx="100" cy="83" r="4" fill="#344b49"/>
-    <path d="M73 94Q80 101 87 94" fill="none" stroke="#344b49" stroke-width="3" stroke-linecap="round"/>
-    <ellipse cx="48" cy="96" rx="8" ry="4" fill="#e5999970"/><ellipse cx="112" cy="96" rx="8" ry="4" fill="#e5999970"/>
-    </svg>`;
+  const x = (index % 4) * 100 / 3, y = Math.floor(index / 4) * 50;
+  return `<span aria-hidden="true" class="island-creature monster-sprite${hidden ? " undiscovered" : ""}" style="background-position:${x}% ${y}%"></span>`;
+}
+function creatureBadges(index) {
+  return `<span class="monster-type" style="--monster-accent:${CREATURES[index][2]}">${CREATURES[index][3]}</span><span class="monster-rarity rarity-${RARITIES[index]}">${"★".repeat(RARITIES[index] + 1)} ${RARITY_NAMES[RARITIES[index]]}</span>`;
+}
+function creatureCard(index, found, available) {
+  const [name, region, , , description] = CREATURES[index];
+  return `<button class="typing-guide-card ${found ? "caught" : ""} rarity-card-${RARITIES[index]}" type="button" data-stage="${index}" ${available ? "" : "disabled"} aria-label="${found ? name + "と もういちど あそぶ" : available ? "つぎの ぼうけん" : "まだ であっていない なかま"}"><span class="typing-guide-number">No.${String(index + 1).padStart(3, "0")} · ${found ? "GET!" : available ? "つぎは ここ" : region}</span>${creatureArt(index, !found)}<strong>${found ? name : "？？？"}</strong><span class="monster-card-badges">${creatureBadges(index)}</span><span>${found ? description : `${STEPS[index][1]}文字で であえるよ`}</span></button>`;
 }
 
 export function createTypingGame({ root, getData, saveData, getPlayerId, isActive }) {
@@ -86,13 +75,13 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     const p = progress(), caught = p.caught.includes(stage), [keys, count] = STEPS[stage];
     root.innerHTML = `
       <div class="typing-heading"><div><p class="eyebrow">TINY ISLAND · はじめての タイピング</p><h2>ことこと島の なかまさがし</h2><p>ゆっくりで だいじょうぶ。キーを おして、なかまに あおう。</p></div>
-        <span class="typing-collection-count">なかま ${p.caught.length} / ${STEPS.length}</span></div>
+        <span class="typing-collection-count"><small>COLLECTION</small>なかま ${p.caught.length} / ${STEPS.length}</span></div>
       <div class="typing-adventure">
         <div class="typing-scene" data-region="${Math.floor(stage / 3)}">
           <div class="typing-scene-top"><span>${CREATURES[stage][1]} · ${stage + 1} / ${STEPS.length}</span><span>じかんせいげん なし</span></div>
-          <div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
-          <div class="typing-creature-wrap">${creatureArt(stage)}<span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div>
-          <div class="typing-scene-caption">${caught ? CREATURES[stage][0] + "と もういちど あそぼう" : "この子と なかまに なろう！"}</div>
+          <div class="monster-encounter"><span class="monster-encounter-label">${caught ? "YOUR PARTNER" : "NEW ENCOUNTER"}</span><strong>${CREATURES[stage][0]}</strong><span class="monster-encounter-badges">${creatureBadges(stage)}</span></div><div class="typing-cloud cloud-one"></div><div class="typing-cloud cloud-two"></div>
+          <div class="typing-creature-wrap"><span class="monster-platform" aria-hidden="true"></span>${creatureArt(stage)}<span class="typing-sparkles" aria-hidden="true">✦　✧　✦</span></div>
+          <div class="typing-scene-caption">${caught ? CREATURES[stage][0] + "と もういちど あそぼう" : "やせいの " + CREATURES[stage][0] + "が あらわれた！"}</div>
           <div class="typing-trail" aria-label="ぼうけんの すすみぐあい">${Array.from({ length: count }, (_, i) => `<span data-step="${i}">✦</span>`).join("")}</div>
         </div>
         <div class="typing-controls">
@@ -112,11 +101,8 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
         }).join("")}</div>`).join("")}</div>
         <p class="typing-small">色が ついた ゆびで おそう。F・Jに もどると、つぎも みつけやすいよ。</p>
       </div>
-      <section class="typing-field-guide" aria-labelledby="typingGuideTitle"><div class="typing-guide-heading"><h3 id="typingGuideTitle">なかまの ずかん</h3><span>みつけた 子の ボタンで、もういちど あそべるよ</span></div>
-        <div class="typing-guide-grid">${CREATURES.map(([name, region, , , description], i) => {
-          const found = p.caught.includes(i), available = found || i === nextStage();
-          return `<button class="typing-guide-card ${found ? "caught" : ""}" type="button" data-stage="${i}" ${available ? "" : "disabled"} aria-label="${found ? name + "と もういちど あそぶ" : available ? "つぎの ぼうけん" : "まだ であっていない なかま"}"><span class="typing-guide-number">${String(i + 1).padStart(2, "0")} · ${found ? "なかま！" : available ? "つぎは ここ" : region}</span>${creatureArt(i, !found)}<strong>${found ? name : "？？？"}</strong><span>${found ? description : `${STEPS[i][1]}文字の ぼうけん`}</span></button>`;
-        }).join("")}</div>
+      <section class="typing-field-guide" aria-labelledby="typingGuideTitle"><div class="typing-guide-heading"><h3 id="typingGuideTitle">モンスターずかん <small>MONSTER DEX</small></h3><span>みつけた 子の ボタンで、もういちど あそべるよ</span></div>
+        <div class="typing-guide-grid">${CREATURES.map((_, i) => creatureCard(i, p.caught.includes(i), p.caught.includes(i) || i === nextStage())).join("")}</div>
       </section>`;
     $("[data-layout]").value = getData().typingLayout || "auto";
     renderKeyboard();
@@ -185,11 +171,11 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     persist();
     $(".typing-adventure").classList.add("typing-success");
     $(".typing-next-key").textContent = "✦";
-    $(".typing-key-caption").textContent = first ? "あたらしい なかま！" : "また あそべたね！";
+    $(".typing-key-caption").textContent = first ? "ゲット！ ずかんに とうろく！" : "また あそべたね！";
     $(".typing-feedback").textContent = `${CREATURES[stage][0]}と なかまに なった！ ${mistakes === 0 ? "ぜんぶ いっかいで おせたね。" : "さいごまで がんばったね。"}`;
     $(".typing-scene-caption").textContent = CREATURES[stage][0];
     root.querySelectorAll("[data-step]").forEach((el) => el.classList.add("done"));
-    $(".typing-collection-count").textContent = `なかま ${p.caught.length} / ${STEPS.length}`;
+    $(".typing-collection-count").innerHTML = `<small>COLLECTION</small>なかま ${p.caught.length} / ${STEPS.length}`;
     $("[data-action=pause]").hidden = true;
     const button = $("[data-action=start]");
     button.hidden = false;
@@ -198,14 +184,14 @@ export function createTypingGame({ root, getData, saveData, getPlayerId, isActiv
     highlight();
     // Refresh collection without replacing the result or moving keyboard focus.
     const temp = document.createElement("div");
-    temp.innerHTML = `<button class="typing-guide-card caught" type="button" data-stage="${stage}" aria-label="${CREATURES[stage][0]}と もういちど あそぶ"><span class="typing-guide-number">${String(stage + 1).padStart(2, "0")} · なかま！</span>${creatureArt(stage)}<strong>${CREATURES[stage][0]}</strong><span>${CREATURES[stage][4]}</span></button>`;
+    temp.innerHTML = creatureCard(stage, true, true);
     $(`[data-stage="${stage}"]`).replaceWith(temp.firstElementChild);
     const next = nextStage();
     if (next >= 0) {
       const card = $(`[data-stage="${next}"]`);
       card.disabled = false;
       card.setAttribute("aria-label", "つぎの ぼうけん");
-      card.querySelector(".typing-guide-number").textContent = `${String(next + 1).padStart(2, "0")} · つぎは ここ`;
+      card.querySelector(".typing-guide-number").textContent = `No.${String(next + 1).padStart(3, "0")} · つぎは ここ`;
     } else $(".typing-scene-caption").textContent = "12ひき みんなと なかまに なった！";
   }
   root.addEventListener("click", (event) => {

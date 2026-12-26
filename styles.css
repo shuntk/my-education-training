@@ -2226,3 +2226,62 @@ dialog::backdrop {
   .typing-key { height: 27px; }
   .typing-hands { margin: 10px auto 8px; }
 }
+
+/* Illustrated monster collection, with stronger silhouettes and collectible rarity. */
+.typing-collection-count small { display: block; font: 800 .55rem ui-monospace, monospace; letter-spacing: .14em; margin-bottom: 3px; opacity: .7; }
+.typing-scene { background: radial-gradient(ellipse at 50% 65%, #ffffffad, transparent 62%), linear-gradient(#d9f0e5 0%, #eff5cd 65%, #a4c67c 65%); }
+.typing-scene::before { background: #b6ce8d; }
+.typing-scene::after { background: #8eb373; }
+.monster-encounter { position: absolute; top: 62px; left: 20px; right: 20px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.monster-encounter-label { font: 800 .55rem ui-monospace, monospace; letter-spacing: .16em; color: #456154; }
+.monster-encounter strong { font-size: 1.4rem; color: #233e35; text-shadow: 0 1px 5px #fffc; }
+.monster-encounter-badges, .monster-card-badges { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+.monster-type, .monster-rarity { display: inline-block; width: max-content; border-radius: 5px; padding: 3px 7px; font-size: .62rem; font-weight: 800; line-height: 1.4; }
+.monster-type { color: #20382f; background: var(--monster-accent, #c7ddc2); border: 1px solid #253a3a22; }
+.monster-rarity { color: #547063; background: #fffd; border: 1px solid #d0dbce; }
+.monster-rarity.rarity-1 { color: #315ca4; background: #edf3ff; border-color: #b2c8ed; }
+.monster-rarity.rarity-2 { color: #7951a1; background: #f5edff; border-color: #d4b9ec; }
+.monster-rarity.rarity-3 { color: #8c5909; background: linear-gradient(120deg, #fff8d3, #ffe8a0, #fff8d3); border-color: #d9b660; }
+.typing-creature-wrap { width: min(290px, 86%); margin-top: 85px; isolation: isolate; }
+.monster-platform { position: absolute; bottom: 0; left: 5%; right: 5%; height: 30px; border-radius: 50%; border: 2px solid #f1f8d79c; background: #496b512c; z-index: -1; }
+.monster-sprite { display: block; width: 100%; aspect-ratio: 1; background-image: url('./assets/typing-monsters-v2.png'); background-size: 400% 300%; background-repeat: no-repeat; filter: drop-shadow(0 5px 3px #28413824); }
+.typing-scene-caption { font-size: .86rem; margin: 8px 0 12px; }
+.typing-sparkles { top: 5%; left: -6%; right: -6%; font-size: 2.4rem; text-shadow: 0 2px 2px #fff; z-index: 1; }
+.typing-success .typing-creature-wrap { animation: monster-get .65s ease-out; }
+.typing-guide-heading h3 small { display: block; margin-top: 5px; font: 700 .6rem ui-monospace, monospace; letter-spacing: .12em; color: #687d6c; }
+.typing-guide-grid { gap: 14px; }
+.typing-guide-card { position: relative; background: linear-gradient(145deg, #fffefb, #edf2e7); border: 1px solid #cbd6c3; padding: 12px; box-shadow: 0 4px 12px #344b3e08; transition: transform .15s, box-shadow .15s; }
+.typing-guide-card:not(:disabled):hover { transform: translateY(-4px); box-shadow: 0 8px 22px #344b3e15; }
+.typing-guide-card .monster-sprite { width: min(145px, 100%); margin: 8px 0 2px; }
+.typing-guide-card .undiscovered { filter: brightness(0) opacity(.17); opacity: 1; }
+.typing-guide-card:disabled { opacity: .85; }
+.typing-guide-card.caught { background: radial-gradient(ellipse at 50% 35%, #fff, #eef5e6 75%); }
+.typing-guide-card.rarity-card-1 { border-color: #bdcfe4; background-color: #edf4fa; }
+.typing-guide-card.rarity-card-2 { border-color: #c8b9dd; background: linear-gradient(145deg, #fff, #ede7f7); }
+.typing-guide-card.rarity-card-3 { border: 2px solid #d6b460; background: linear-gradient(145deg, #fff9dd, #fbf2d0 45%, #f4e3f5); }
+.typing-guide-card strong { margin-bottom: 7px; font-size: 1.02rem; }
+.typing-guide-card .monster-card-badges { min-height: 24px; margin-bottom: 4px; }
+.typing-guide-number { font: 700 .63rem ui-monospace, monospace; }
+@keyframes monster-get { 0% { transform: scale(.88); filter: brightness(1.5); } 60% { transform: scale(1.07); } 100% { transform: scale(1); } }
+@media (min-width: 651px) and (max-height: 850px) {
+  .monster-encounter { top: 48px; gap: 4px; }
+  .monster-encounter strong { font-size: 1.1rem; }
+  .typing-creature-wrap { width: 205px; margin-top: 74px; }
+  .typing-scene-caption { margin: 3px 0 8px; font-size: .75rem; }
+  .monster-encounter-badges { gap: 4px; }
+}
+@media (max-width: 650px) {
+  .typing-scene { min-height: 300px; }
+  .monster-encounter { top: 53px; left: 16px; }
+  .monster-encounter strong { font-size: 1.1rem; }
+  .typing-creature-wrap { width: 180px; margin-top: 82px; }
+  .typing-guide-card { padding: 8px 5px; }
+  .typing-guide-card .monster-sprite { width: 100%; }
+  .typing-guide-card strong { font-size: .76rem; }
+  .monster-type, .monster-rarity { font-size: .5rem; padding: 2px 4px; }
+  .typing-guide-number { font-size: .52rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-success .typing-creature-wrap { animation: none; }
+  .typing-guide-card { transition: none; }
+}
